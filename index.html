@@ -1,0 +1,1896 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Louder Growth System</title>
+<meta name="theme-color" content="#0d0d0e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Louder">
+<meta name="robots" content="noindex">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* Louder Growth System — utilitarian, black/white/grey, Hebrew RTL. Layout: sidebar on desktop, header + bottom tabs on phone; all editing happens in sheets. */
+:root{
+  --ink:#0d0d0e; --ink-2:#3d3e42; --muted:#6f7177; --line:#e4e5e8; --line-2:#d2d4d8;
+  --bg:#f6f6f7; --surface:#ffffff; --hover:#f0f0f2;
+  --red:#b4232a; --red-bg:#fdecec; --amber:#8a5a00; --amber-bg:#fff4dc;
+  --green:#1d6b3a; --green-bg:#e6f4eb; --blue:#1f4f8f; --blue-bg:#e8f0fb; --grey-bg:#eeeff1;
+  --font:"Heebo", "Arial Hebrew", Arial, sans-serif;
+  --r:10px; --tap:44px;
+  color-scheme: light;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.5;-webkit-text-size-adjust:100%}
+button,input,select,textarea{font:inherit;color:inherit}
+a{color:inherit}
+h1,h2,h3{margin:0;text-wrap:balance;line-height:1.25}
+.ltr{direction:ltr;unicode-bidi:isolate;display:inline-block}
+.num{font-variant-numeric:tabular-nums}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+.hidden{display:none!important}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+
+/* ---------- shell ---------- */
+.shell{display:grid;grid-template-columns:232px 1fr;min-height:100%}
+.side{background:var(--surface);border-inline-end:1px solid var(--line);padding:20px 14px;display:flex;flex-direction:column;gap:18px;position:sticky;top:0;height:100vh;overflow:auto}
+.logo{display:block;width:72px;height:auto;border-radius:6px}
+.side .brandline{display:flex;flex-direction:column;gap:8px}
+.side .appname{font-size:12px;color:var(--muted);letter-spacing:.02em}
+.nav{display:flex;flex-direction:column;gap:2px}
+.nav a{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:40px;padding:8px 12px;border-radius:8px;text-decoration:none;color:var(--ink-2);font-weight:500}
+.nav a:hover{background:var(--hover)}
+.nav a.on{background:var(--ink);color:#fff}
+.nav .sec{font-size:12px;color:var(--muted);padding:10px 12px 4px}
+.side .who{margin-top:auto;border-top:1px solid var(--line);padding-top:12px;font-size:13px;color:var(--muted)}
+.main{min-width:0;display:flex;flex-direction:column}
+.top{display:flex;align-items:center;gap:14px;padding:18px 28px 10px;background:var(--bg)}
+.top .mlogo{display:none}
+.top .titles{min-width:0;flex:1}
+.top .biz{font-size:22px;font-weight:800;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top .screen{font-size:14px;color:var(--muted)}
+.bizswitch select{min-height:40px;border:1px solid var(--line-2);border-radius:8px;background:var(--surface);padding:6px 10px;max-width:220px}
+.content{padding:8px 28px 40px;display:flex;flex-direction:column;gap:18px;max-width:1180px;width:100%}
+.tabs{display:none}
+.banner{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:var(--ink);color:#fff;padding:10px 28px;font-size:14px}
+.banner button{background:#fff;color:var(--ink);border:0;border-radius:6px;padding:6px 12px;font-weight:600;cursor:pointer;min-height:36px}
+.banner.warn{background:var(--amber-bg);color:var(--amber)}
+
+/* ---------- building blocks ---------- */
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.spread{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.stack{display:flex;flex-direction:column;gap:10px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px}
+.card h2{font-size:17px;font-weight:700}
+.card h3{font-size:15px;font-weight:700}
+.sect-h{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:4px 0 -4px}
+.sect-h h2{font-size:16px;font-weight:700}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:var(--tap);padding:0 16px;border-radius:8px;border:1px solid var(--line-2);background:var(--surface);font-weight:600;cursor:pointer;text-decoration:none;white-space:nowrap}
+.btn:hover{background:var(--hover)}
+.btn.primary{background:var(--ink);border-color:var(--ink);color:#fff}
+.btn.primary:hover{background:#2a2b2e}
+.btn.ghost{border-color:transparent;background:transparent}
+.btn.sm{min-height:36px;padding:0 12px;font-size:14px}
+.btn.danger{color:var(--red)}
+.btn[disabled]{opacity:.55;cursor:default}
+.iconbtn{min-width:var(--tap);padding:0 10px}
+.chip{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:2px 10px;font-size:13px;font-weight:600;background:var(--grey-bg);color:var(--ink-2);white-space:nowrap}
+.chip::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;opacity:.8}
+.chip.red{background:var(--red-bg);color:var(--red)}
+.chip.amber{background:var(--amber-bg);color:var(--amber)}
+.chip.green{background:var(--green-bg);color:var(--green)}
+.chip.blue{background:var(--blue-bg);color:var(--blue)}
+.chip.plain::before{display:none}
+.linknum{background:none;border:0;padding:0;font-weight:700;text-decoration:underline;text-underline-offset:3px;cursor:pointer;color:inherit}
+.empty{padding:28px 16px;text-align:center;color:var(--muted);background:var(--surface);border:1px dashed var(--line-2);border-radius:var(--r)}
+.empty strong{display:block;color:var(--ink);font-size:16px;margin-bottom:4px}
+.kv{display:grid;grid-template-columns:140px 1fr;gap:6px 14px;font-size:14px}
+.kv dt{color:var(--muted)}
+.kv dd{margin:0;min-width:0;overflow-wrap:anywhere}
+
+/* list rows */
+.list{display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.item{display:flex;gap:12px;padding:14px 16px;border-top:1px solid var(--line);align-items:flex-start}
+.item:first-child{border-top:0}
+.item.clickable{cursor:pointer}
+.item.clickable:hover{background:#fafafa}
+.item .body{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.item .name{font-weight:700;font-size:16px}
+.item .meta{font-size:13px;color:var(--muted);display:flex;gap:8px;flex-wrap:wrap}
+.item .summary{font-size:14px;color:var(--ink-2);overflow-wrap:anywhere}
+.item .next{font-size:14px}
+.item .acts{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.stripe{width:4px;align-self:stretch;border-radius:3px;background:var(--line)}
+.stripe.red{background:var(--red)} .stripe.amber{background:#d99a1c} .stripe.blue{background:var(--blue)} .stripe.green{background:var(--green)}
+
+/* table */
+.tablewrap{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:var(--r)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:start;padding:10px 12px;border-top:1px solid var(--line);vertical-align:top}
+th{font-size:12px;color:var(--muted);font-weight:600;border-top:0;background:#fafafa;white-space:nowrap}
+tr.clickable{cursor:pointer} tr.clickable:hover td{background:#fafafa}
+
+/* progress */
+.meter{height:8px;background:var(--grey-bg);border-radius:6px;overflow:hidden}
+.meter i{display:block;height:100%;background:var(--ink);border-radius:6px}
+.meter.done i{background:var(--green)}
+.goalnums{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.goalnums div{display:flex;flex-direction:column}
+.goalnums b{font-size:18px;font-variant-numeric:tabular-nums}
+.goalnums span{font-size:12px;color:var(--muted)}
+.stat{display:flex;flex-direction:column;gap:2px}
+.stat b{font-size:26px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1}
+.stat span{font-size:13px;color:var(--muted)}
+
+/* forms */
+.field{display:flex;flex-direction:column;gap:5px;min-width:0}
+.field label,.field .lbl{font-size:13px;font-weight:600;color:var(--ink-2)}
+.field .hint{font-size:12px;color:var(--muted)}
+.req{color:var(--red)}
+input[type=text],input[type=password],input[type=tel],input[type=email],input[type=number],input[type=date],input[type=datetime-local],input[type=search],input[type=month],select,textarea{width:100%;min-height:var(--tap);border:1px solid var(--line-2);border-radius:8px;background:#fff;padding:8px 12px}
+textarea{min-height:88px;resize:vertical}
+input[type=tel],input[type=email]{direction:ltr;text-align:right}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--ink);outline-offset:-1px;border-color:var(--ink)}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line-2);background:#fff;cursor:pointer;font-weight:500}
+.seg button.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.err{color:var(--red);font-size:13px;font-weight:600}
+.notice{border-radius:8px;padding:10px 12px;font-size:14px;background:var(--grey-bg)}
+.notice.red{background:var(--red-bg);color:var(--red)}
+.notice.amber{background:var(--amber-bg);color:var(--amber)}
+.notice.green{background:var(--green-bg);color:var(--green)}
+.checkline{display:flex;gap:8px;align-items:center;min-height:40px}
+.checkline input{width:20px;height:20px}
+.filters{display:flex;gap:8px;flex-wrap:wrap}
+.filters select,.filters input{width:auto;min-width:130px;min-height:40px}
+.searchbig{font-size:17px;min-height:52px!important}
+
+/* timeline */
+.tl{display:flex;flex-direction:column;gap:0}
+.tl .ev{display:grid;grid-template-columns:16px 1fr;gap:10px;padding:8px 0}
+.tl .dot{width:9px;height:9px;border-radius:50%;background:var(--ink);margin-top:7px}
+.tl .ev.sys .dot{background:var(--line-2)}
+.tl .ev .t{font-size:12px;color:var(--muted)}
+.tl .ev .x{font-size:14px;overflow-wrap:anywhere}
+
+/* objection cards */
+.obj{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;display:flex;flex-direction:column;gap:8px}
+.obj .says{font-size:13px;color:var(--muted);font-weight:600}
+.obj .quick{font-size:17px;font-weight:600;line-height:1.45}
+.obj details summary{cursor:pointer;font-weight:600;font-size:14px;min-height:36px;display:flex;align-items:center}
+.obj .more{display:flex;flex-direction:column;gap:8px;font-size:14px;padding-top:4px}
+.obj .fu{border-inline-start:3px solid var(--line-2);padding-inline-start:10px}
+
+/* files */
+.files{display:flex;flex-direction:column;gap:6px}
+.file{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font-size:14px;background:#fff}
+.file .fn{flex:1;min-width:0;overflow-wrap:anywhere}
+.upl{border:1px dashed var(--line-2);border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:8px;background:#fcfcfc}
+
+/* sheets */
+.scrim{position:fixed;inset:0;background:rgba(13,13,14,.42);display:flex;align-items:center;justify-content:center;z-index:50;padding:20px}
+.sheet{background:var(--surface);border-radius:14px;width:100%;max-width:600px;max-height:calc(100dvh - 40px);display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+.sheet.wide{max-width:860px}
+.sheet .sh{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line)}
+.sheet .sh h2{flex:1;font-size:17px;font-weight:700;min-width:0}
+.sheet .sb{padding:16px;overflow:auto;display:flex;flex-direction:column;gap:14px;flex:1;-webkit-overflow-scrolling:touch}
+.sheet .sf{display:flex;gap:8px;padding:12px 16px;border-top:1px solid var(--line);background:var(--surface);flex-wrap:wrap;border-radius:0 0 14px 14px}
+.sheet .sf .btn{flex:1}
+.toast{position:fixed;inset-inline:0;bottom:24px;margin:auto;width:max-content;max-width:calc(100% - 32px);background:var(--ink);color:#fff;padding:10px 16px;border-radius:10px;z-index:80;font-weight:500;box-shadow:0 8px 24px rgba(0,0,0,.2)}
+.loading{padding:60px 20px;text-align:center;color:var(--muted)}
+
+/* ---------- tablet ---------- */
+@media (max-width:1000px){
+  .shell{grid-template-columns:200px 1fr}
+  .grid3{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+/* ---------- phone ---------- */
+@media (max-width:760px){
+  body{font-size:15px}
+  .shell{display:block}
+  .side{display:none}
+  .top{position:sticky;top:0;z-index:20;background:var(--surface);border-bottom:1px solid var(--line);padding:10px 16px;padding-top:max(10px,env(safe-area-inset-top));gap:10px}
+  .top .mlogo{display:block;width:56px;height:auto;border-radius:5px;flex:none}
+  .top .biz{font-size:18px}
+  .top .screen{font-size:13px}
+  .bizswitch select{max-width:130px;min-height:var(--tap)}
+  .content{padding:14px 16px 96px;gap:14px}
+  .banner{padding:10px 16px}
+  .tabs{display:grid;grid-template-columns:repeat(4,1fr);position:fixed;bottom:0;inset-inline:0;background:var(--surface);border-top:1px solid var(--line);z-index:30;padding-bottom:env(safe-area-inset-bottom)}
+  .tabs a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:58px;text-decoration:none;font-size:13px;font-weight:600;color:var(--muted)}
+  .tabs a svg{width:22px;height:22px}
+  .tabs a.on{color:var(--ink)}
+  .tabs a.on svg{stroke-width:2.4}
+  .grid2,.grid3{grid-template-columns:1fr}
+  .goalnums{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .kv{grid-template-columns:1fr;gap:0 0}
+  .kv dt{margin-top:8px}
+  .scrim{padding:0;align-items:flex-end}
+  .sheet,.sheet.wide{max-width:none;border-radius:14px 14px 0 0;max-height:100%;height:100%}
+  .sheet.short{height:auto;max-height:92%}
+  .sheet .sf{padding-bottom:max(12px,env(safe-area-inset-bottom));border-radius:0}
+  .item{padding:14px}
+  .filters select,.filters input{flex:1 1 140px}
+  .hide-m{display:none!important}
+}
+@media (prefers-reduced-motion:no-preference){
+  .sheet{animation:up .18s ease-out}
+  @keyframes up{from{transform:translateY(16px);opacity:.6}to{transform:none;opacity:1}}
+}
+/* login */
+.loginwrap{min-height:100vh;min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:24px 16px;padding-top:max(24px,env(safe-area-inset-top))}
+.loginbox{width:100%;max-width:400px;padding:24px;gap:14px}
+.loginlogo{width:72px;height:auto;border-radius:6px}
+.logintitle{font-size:22px;font-weight:800;letter-spacing:-.01em}
+.codein{direction:ltr;text-align:right;letter-spacing:.12em;text-transform:uppercase;font-variant-numeric:tabular-nums}
+.codein::placeholder{letter-spacing:0;text-transform:none}
+.loginbox .seg button{flex:1}
+
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="config.js"></script>
+<script src="supabase.js"></script>
+<script>
+const LOGO = "data:image/png;base64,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";
+'use strict';
+/* ================= utilities ================= */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const nowISO = () => new Date().toISOString();
+const hashStr = s => { let h = 5381; for (const c of String(s)) h = ((h << 5) + h + c.charCodeAt(0)) >>> 0; return h.toString(36); };
+const clone = o => JSON.parse(JSON.stringify(o ?? null));
+const ltr = v => v ? `<span class="ltr">${esc(v)}</span>` : '';
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const ADMIN_NAME = 'רון מגן';
+
+function money(v, cur = 'ILS') {
+  try { return new Intl.NumberFormat('he-IL', { style: 'currency', currency: cur || 'ILS', maximumFractionDigits: 0 }).format(v || 0); }
+  catch { return (v || 0).toLocaleString('he-IL') + ' ' + (cur || ''); }
+}
+const moneyH = (v, cur) => `<span class="ltr num">${esc(money(v, cur))}</span>`;
+function monthOf(iso, tz = 'Asia/Jerusalem') {
+  const parts = new Intl.DateTimeFormat('en-GB', { year: 'numeric', month: '2-digit', timeZone: tz || 'Asia/Jerusalem' }).formatToParts(new Date(iso));
+  const y = parts.find(p => p.type === 'year').value, m = parts.find(p => p.type === 'month').value;
+  return `${y}-${m}`;
+}
+const thisMonth = tz => monthOf(nowISO(), tz);
+const monthLabel = m => { if (!m) return ''; const [y, mo] = m.split('-').map(Number); return new Intl.DateTimeFormat('he-IL', { month: 'long', year: 'numeric' }).format(new Date(y, mo - 1, 15)); };
+const dayStart = (d = new Date()) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
+const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+function fmtWhen(iso) {
+  if (!iso) return '';
+  const d = new Date(iso), t0 = dayStart(), dd = dayStart(d);
+  const diff = Math.round((dd - t0) / 864e5);
+  const hm = d.toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' });
+  if (diff === 0) return `היום ${hm}`;
+  if (diff === 1) return `מחר ${hm}`;
+  if (diff === -1) return `אתמול ${hm}`;
+  return d.toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric' }) + ' ' + hm;
+}
+const fmtDate = iso => iso ? new Date(iso).toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric', year: '2-digit' }) : '';
+const fmtDT = iso => iso ? new Date(iso).toLocaleString('he-IL', { day: 'numeric', month: 'numeric', year: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+const toLocalInput = iso => { if (!iso) return ''; const d = new Date(iso); const p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; };
+const fromLocalInput = v => v ? new Date(v).toISOString() : null;
+const dateInput = iso => iso ? toLocalInput(iso).slice(0, 10) : '';
+const fromDateInput = v => v ? new Date(v + 'T12:00').toISOString() : null;
+function waLink(phone) { let d = String(phone || '').replace(/\D/g, ''); if (!d) return ''; if (d.startsWith('0')) d = '972' + d.slice(1); return 'https://wa.me/' + d; }
+const normPhone = p => { let d = String(p || '').replace(/\D/g, ''); if (d.startsWith('972')) d = '0' + d.slice(3); return d; };
+const pct = (a, b) => b ? Math.round(a / b * 1000) / 10 : 0;
+const fmtPct = v => (Math.round(v * 10) / 10).toLocaleString('he-IL') + '%';
+
+/* ================= data store ================= */
+/* Server mode = Supabase (window.LGS_CONFIG). Preview mode = this browser only (no config). */
+const COLS = ['biz', 'biz_codes', 'people', 'codes', 'leads', 'services', 'objections', 'forms', 'responses', 'goals', 'cycles', 'obs', 'notes'];
+const CFG = window.LGS_CONFIG && window.LGS_CONFIG.url ? window.LGS_CONFIG : null;
+let sb = null;
+const Store = {
+  mode: 'local', data: {}, ready: false, failNext: false, listeners: new Set(), stale: false, channel: null, poll: null,
+  all(col) { return Object.values(this.data[col] || {}); },
+  get(col, id) { return (this.data[col] || {})[id] || null; },
+  on(fn) { this.listeners.add(fn); },
+  emit() { this.listeners.forEach(f => { try { f(); } catch (e) { console.error(e); } }); },
+  reset() { COLS.forEach(c => this.data[c] = {}); },
+  async init() {
+    this.reset();
+    if (CFG) { this.mode = 'remote'; this.ready = true; return; }
+    this.mode = 'local';
+    try { const raw = localStorage.getItem('lgs-local-v1'); if (raw) { const o = JSON.parse(raw); COLS.forEach(c => this.data[c] = o[c] || {}); } } catch { }
+    this.ready = true;
+  },
+  /* server: load everything this user is allowed to see, then keep it live */
+  async loadRemote() {
+    const fetchCol = async col => {
+      const m = {}; let from = 0;
+      for (;;) {
+        const { data, error } = await sb.from(col).select('id,data').range(from, from + 999);
+        if (error) throw error;
+        data.forEach(r => m[r.id] = { ...r.data, id: r.id });
+        if (data.length < 1000) break; from += 1000;
+      }
+      return m;
+    };
+    const res = await Promise.all(COLS.map(c => fetchCol(c).then(m => [c, m]).catch(e => { console.warn(c, e); return [c, null]; })));
+    let anyFail = false;
+    res.forEach(([c, m]) => { if (m) this.data[c] = m; else anyFail = true; });
+    this.stale = anyFail;
+  },
+  async startLive() {
+    await this.loadRemote();
+    if (this.channel) { try { sb.removeChannel(this.channel); } catch { } }
+    this.channel = sb.channel('lgs-live');
+    COLS.forEach(col => this.channel.on('postgres_changes', { event: '*', schema: 'public', table: col }, p => {
+      if (p.eventType === 'DELETE') { const id = p.old && p.old.id; if (id) delete this.data[col][id]; }
+      else if (p.new && p.new.id) this.data[col][p.new.id] = { ...p.new.data, id: p.new.id };
+      this.emit();
+    }));
+    this.channel.subscribe();
+    clearInterval(this.poll);
+    const refresh = async () => { if (document.visibilityState !== 'visible') return; try { await this.loadRemote(); this.emit(); } catch { } };
+    this.poll = setInterval(refresh, 45000);
+    document.addEventListener('visibilitychange', refresh);
+  },
+  stopLive() { clearInterval(this.poll); if (this.channel) { try { sb.removeChannel(this.channel); } catch { } this.channel = null; } this.reset(); },
+  persistLocal() { try { localStorage.setItem('lgs-local-v1', JSON.stringify(this.data)); } catch { } },
+  async put(col, id, obj) {
+    const doc = { ...obj }; delete doc.id; delete doc._v;
+    if (this.failNext) { this.failNext = false; await sleep(200); throw { code: 'unavailable', message: 'simulated' }; }
+    if (this.mode === 'remote') {
+      const run = async () => {
+        if (this.data[col][id]) {
+          const { data, error } = await sb.from(col).update({ data: doc }).eq('id', id).select('id');
+          if (error) throw mapErr(error);
+          if (data && data.length) return;
+          throw { code: 'invalid_argument', message: 'no row updated' }; /* not allowed any more, or removed */
+        }
+        const { error } = await sb.from(col).insert({ id, data: doc });
+        if (error) throw mapErr(error);
+      };
+      try { await run(); } catch (e) {
+        if (e.code === 'unavailable') { await sleep(500 + Math.random() * 700); await run(); }
+        else { if (e.code === 'invalid_argument' || e.code === 'revoked') Auth.checkRevoked(); throw e; }
+      }
+      this.data[col][id] = { ...doc, id };
+    } else {
+      await sleep(120);
+      this.data[col][id] = { ...doc, id }; this.persistLocal();
+    }
+    this.emit();
+    return id;
+  },
+  async del(col, id) {
+    if (this.mode === 'remote') { const { error } = await sb.from(col).delete().eq('id', id); if (error) throw mapErr(error); }
+    delete this.data[col][id]; if (this.mode === 'local') this.persistLocal();
+    this.emit();
+  }
+};
+function mapErr(e) {
+  if (!e) return { code: 'unavailable' };
+  const c = String(e.code || ''), m = String(e.message || '');
+  if (c === '42501' || /row-level security|permission denied/i.test(m)) return { code: 'invalid_argument', message: m };
+  if (c === '23505') return { code: 'conflict', message: m };
+  if (c === 'PGRST301' || /JWT/i.test(m)) return { code: 'revoked', message: m };
+  if (/already_submitted/.test(m)) return { code: 'submitted', message: m };
+  return { code: 'unavailable', message: m };
+}
+function errText(e) {
+  const c = e && e.code;
+  if (c === 'invalid_argument') return 'אין לכם הרשאה לשמור את השינוי הזה.';
+  if (c === 'conflict') return 'הקוד או הרשומה כבר קיימים. נסו שוב.';
+  if (c === 'submitted') return 'השאלון כבר הוגש ולא ניתן לשנות אותו.';
+  if (c === 'quota_exceeded') return 'נגמר המקום במסד הנתונים.';
+  if (c === 'revoked') return 'פג תוקף הכניסה. היכנסו מחדש.';
+  return 'השמירה נכשלה, כנראה בגלל החיבור. מה שהקלדתם נשמר כאן — נסו שוב.';
+}
+
+/* ================= files ================= */
+const FILE_EXT = { pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', heic: 'image/heic', doc: 'application/msword', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xls: 'application/vnd.ms-excel', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', csv: 'text/csv', txt: 'text/plain', mp3: 'audio/mpeg', m4a: 'audio/mp4', wav: 'audio/wav', ogg: 'audio/ogg', aac: 'audio/aac', webm: 'audio/webm', mp4: 'video/mp4', mov: 'video/quicktime' };
+const FILE_KIND = t => /^image\//.test(t) ? 'תמונה' : /^audio\//.test(t) ? 'הקלטה' : /^video\//.test(t) ? 'וידאו' : /pdf/.test(t) ? 'PDF' : /word/.test(t) ? 'Word' : /excel|sheet|csv/.test(t) ? 'Excel' : 'קובץ';
+const FILE_TYPES = new Proxy({}, { get: (_, t) => typeof t === 'string' && t.includes('/') ? FILE_KIND(t) : undefined });
+const FILE_ACCEPT = Object.keys(FILE_EXT).map(e => '.' + e).join(',');
+const FILE_MAX = 50 * 1024 * 1024;
+const Files = {
+  localUrls: {},
+  async init() { },
+  typeOf(f) {
+    const ext = (f.name.split('.').pop() || '').toLowerCase();
+    if (FILE_EXT[ext]) return FILE_EXT[ext];
+    return Object.values(FILE_EXT).includes(f.type) ? f.type : null;
+  },
+  validate(f) {
+    if (!this.typeOf(f)) return 'סוג הקובץ לא נתמך. אפשר להעלות PDF, Word, Excel, תמונה, הקלטת שיחה או וידאו.';
+    if (f.size > FILE_MAX) return 'הקובץ גדול מ-50MB. כווצו אותו או הוסיפו קישור במקום.';
+    if (!f.size) return 'הקובץ ריק.';
+    return null;
+  },
+  async upload(f, where) {
+    const bad = this.validate(f); if (bad) throw { code: 'client', message: bad };
+    const type = this.typeOf(f);
+    if (Store.mode === 'remote') {
+      const ext = (f.name.split('.').pop() || 'bin').toLowerCase().replace(/[^a-z0-9]/g, '');
+      const path = `${where.biz}/${where.kind}/${where.rec}/${uid()}.${ext}`;
+      const { error } = await sb.storage.from('files').upload(path, f, { contentType: type, upsert: false });
+      if (error) throw { code: /size|large/i.test(error.message) ? 'too_large' : /mime|type/i.test(error.message) ? 'unsupported_type' : /row-level|policy|403|Unauthorized/i.test(error.message) ? 'not_granted' : 'upstream', message: error.message };
+      return { path, name: f.name, size: f.size, type };
+    }
+    const id = 'loc' + uid(); this.localUrls[id] = URL.createObjectURL(f); await sleep(300);
+    return { assetId: id, name: f.name, size: f.size, type };
+  },
+  url(file) {
+    if (!file) return '';
+    if (file.link) return /^https:\/\//.test(file.link) ? file.link : '';
+    if (file.path) return '#file';
+    if (file.assetId && file.assetId.startsWith('loc')) return this.localUrls[file.assetId] || '';
+    return '';
+  },
+  async open(path) {
+    const w = window.open('', '_blank');
+    const { data, error } = await sb.storage.from('files').createSignedUrl(path, 300);
+    if (error || !data) { if (w) w.close(); toast('אין הרשאה לקובץ או שהוא לא נמצא.'); return; }
+    if (w) w.location = data.signedUrl; else location.href = data.signedUrl;
+  },
+  errText(e) {
+    if (e && e.code === 'client') return e.message;
+    return ({ too_large: 'הקובץ גדול מדי (עד 50MB).', unsupported_type: 'השרת דחה את סוג הקובץ.', not_granted: 'אין לכם הרשאה להעלות קובץ לרשומה הזאת.' })[e && e.code] || 'ההעלאה נכשלה. בדקו את החיבור ונסו שוב.';
+  }
+};
+document.addEventListener('click', e => { const a = e.target.closest('a[data-fpath]'); if (a) { e.preventDefault(); Files.open(a.dataset.fpath); } });
+
+/* ================= identity & roles ================= */
+const S = { isOwner: false, ownPersonId: null, authed: false, bizId: null, viewAs: null, filters: {}, drafts: {}, route: 'home', sheets: [], queue: null, lastLogins: {} };
+function ctx() {
+  if (S.viewAs) { const p = Store.get('people', S.viewAs); if (p) return { role: p.role, personId: p.id, bizId: p.bizId, admin: false, viewing: true, person: p }; S.viewAs = null; }
+  if (S.isOwner) return { role: 'admin', admin: true, bizId: S.bizId, personId: 'admin' };
+  if (S.ownPersonId) { const p = Store.get('people', S.ownPersonId); if (p && p.active !== false) return { role: p.role, personId: p.id, bizId: p.bizId, admin: false, person: p }; }
+  return { role: 'guest', admin: false };
+}
+function resolveIdentity() { }
+const bizCode = id => (Store.get('biz_codes', id) || {}).code || '';
+const personCode = id => (Store.get('codes', id) || {}).code || '';
+const personName = id => id === 'admin' ? ADMIN_NAME : (Store.get('people', id)?.name || 'לא משויך');
+const roleLabel = r => ({ admin: 'מנהל המערכת', manager: 'מנהל העסק', rep: 'נציג מכירות' })[r] || r;
+const bizOf = id => Store.get('biz', id);
+const activeBiz = () => { const c = ctx(); return c.bizId ? bizOf(c.bizId) : null; };
+const bizPeople = bizId => Store.all('people').filter(p => p.bizId === bizId && p.active !== false).sort((a, b) => a.name.localeCompare(b.name, 'he'));
+
+/* ================= domain ================= */
+const DEFAULT_STAGES = [
+  { key: 'new', label: 'חדשה', kind: 'open' }, { key: 'contacted', label: 'נוצר קשר', kind: 'open' },
+  { key: 'meeting', label: 'נקבעה פגישה', kind: 'open' }, { key: 'offer', label: 'נשלחה הצעה', kind: 'open', offer: true },
+  { key: 'followup', label: 'במעקב', kind: 'open' }, { key: 'won', label: 'נסגרה עסקה', kind: 'won' }, { key: 'lost', label: 'אבדה', kind: 'lost' }];
+const DEFAULT_LOSS = ['מחיר', 'בחר מתחרה', 'לא רלוונטי כרגע', 'לא חזר אלינו', 'לא מתאים לשירות', 'אחר'];
+const DEFAULT_SOURCES = ['פייסבוק / אינסטגרם', 'גוגל', 'אתר', 'הפניה', 'וואטסאפ', 'טלפון נכנס', 'אחר'];
+const BIZ_STATUS = { setup: ['בהקמה', 'blue'], active: ['פעיל', 'green'], paused: ['מושהה', 'amber'], ended: ['הסתיים', ''] };
+const stagesOf = biz => (biz && biz.stages && biz.stages.length ? biz.stages : DEFAULT_STAGES);
+const stageOf = (lead) => stagesOf(bizOf(lead.bizId)).find(s => s.key === lead.stage) || { key: lead.stage, label: lead.stage, kind: 'open' };
+const isOpen = l => stageOf(l).kind === 'open';
+const isWon = l => stageOf(l).kind === 'won';
+const isOverdue = l => isOpen(l) && l.nextAt && new Date(l.nextAt) < new Date();
+const isToday = l => isOpen(l) && l.nextAt && dayStart(new Date(l.nextAt)).getTime() === dayStart().getTime();
+function leadStatusChip(l) {
+  const s = stageOf(l);
+  if (s.kind === 'won') return `<span class="chip green">${esc(s.label)}</span>`;
+  if (s.kind === 'lost') return `<span class="chip">${esc(s.label)}</span>`;
+  if (isOverdue(l)) return `<span class="chip red">באיחור · ${esc(s.label)}</span>`;
+  if (isToday(l)) return `<span class="chip amber">להיום · ${esc(s.label)}</span>`;
+  if (l.stage === 'new') return `<span class="chip blue">${esc(s.label)}</span>`;
+  return `<span class="chip plain">${esc(s.label)}</span>`;
+}
+function visibleLeads() {
+  const c = ctx();
+  return Store.all('leads').filter(l => {
+    if (c.admin) return !c.bizId || l.bizId === c.bizId;
+    if (c.role === 'manager') return l.bizId === c.bizId;
+    if (c.role === 'rep') return l.bizId === c.bizId && l.ownerId === c.personId;
+    return false;
+  });
+}
+function canSeeLead(l) {
+  if (!l) return false; const c = ctx();
+  if (c.admin) return true;
+  if (c.role === 'manager') return l.bizId === c.bizId;
+  if (c.role === 'rep') return l.bizId === c.bizId && l.ownerId === c.personId;
+  return false;
+}
+function measuresValue(bizId) {
+  const b = bizOf(bizId); if (b && b.measureValue) return true;
+  return Store.all('goals').some(g => g.bizId === bizId && g.metric === 'value' && !g.archived);
+}
+function goalActual(g) {
+  const b = bizOf(g.bizId) || {};
+  if (g.source === 'external') return { value: Number(g.extValue) || 0, deals: [], missing: [], ext: true };
+  const deals = Store.all('leads').filter(l => l.bizId === g.bizId && isWon(l) && l.closedAt && monthOf(l.closedAt, b.tz) === g.month && (g.scope === 'team' || l.closedBy === g.repId));
+  if (g.metric === 'count') return { value: deals.length, deals, missing: [] };
+  const missing = deals.filter(d => !(Number(d.dealAmount) > 0));
+  return { value: deals.reduce((s, d) => s + (Number(d.dealAmount) || 0), 0), deals, missing };
+}
+function goalCalc(g) {
+  const a = goalActual(g), target = Number(g.target) || 0;
+  return { ...a, target, remaining: Math.max(0, target - a.value), pct: target ? a.value / target * 100 : 0 };
+}
+function implStats(cycleId, checkId) {
+  const obs = Store.all('obs').filter(o => o.cycleId === cycleId && (!checkId || o.checkId === checkId));
+  const seen = new Map(); obs.forEach(o => seen.set(o.checkId + '|' + o.caseKey, o));
+  const u = [...seen.values()];
+  const yes = u.filter(o => o.result === 'yes').length, no = u.filter(o => o.result === 'no').length;
+  return { yes, no, na: u.filter(o => o.result === 'na').length, unk: u.filter(o => o.result === 'unknown').length, n: yes + no, pct: yes + no ? yes / (yes + no) * 100 : null };
+}
+function cohortState(c) {
+  if (!c.entryTo) return { maturing: true };
+  const end = addDays(new Date(c.entryTo + 'T23:59'), Number(c.windowDays) || 0);
+  return { maturing: new Date() < end, end };
+}
+function nextReview(bizId) {
+  const now = dayStart();
+  const ds = Store.all('cycles').filter(c => c.bizId === bizId && c.status !== 'closed').flatMap(c => (c.checks || []).filter(k => !k.decision && k.date).map(k => k.date)).filter(d => new Date(d + 'T23:59') >= now).sort();
+  return ds[0] || null;
+}
+function topServices(bizId, month) {
+  const b = bizOf(bizId) || {}; const cnt = {};
+  Store.all('leads').filter(l => l.bizId === bizId && isWon(l) && l.closedAt && monthOf(l.closedAt, b.tz) === month && l.serviceId).forEach(l => cnt[l.serviceId] = (cnt[l.serviceId] || 0) + 1);
+  return Object.entries(cnt).map(([id, n]) => ({ s: Store.get('services', id), n })).filter(x => x.s).sort((a, b) => b.n - a.n);
+}
+
+/* ================= UI plumbing ================= */
+function toast(msg) { const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 2600); }
+const ICON = {
+  home: '<path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"/>', today: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M8 14l3 3 5-6"/>',
+  leads: '<path d="M4 6h16M4 12h16M4 18h10"/>', obj: '<path d="M4 5h16v11H9l-5 4z"/><path d="M9 10h6"/>',
+  more: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>', dash: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  phone: '<path d="M5 3h4l2 5-3 2a11 11 0 0 0 6 6l2-3 5 2v4a2 2 0 0 1-2 2A18 18 0 0 1 3 5a2 2 0 0 1 2-2z"/>', wa: '<path d="M4 20l1.3-4A8 8 0 1 1 8 18.7z"/><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1-1.6-2-1-1 .8a4 4 0 0 1-2.2-2.2l.8-1-1-2z"/>',
+  copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>', close: '<path d="M6 6l12 12M18 6 6 18"/>',
+  up: '<path d="M12 19V5M5 12l7-7 7 7"/>', down: '<path d="M12 5v14M19 12l-7 7-7-7"/>', star: '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>'
+};
+const ico = (n, s = 20) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[n]}</svg>`;
+
+/* Sheets: stacked panels; the main view underneath may re-render without touching them. */
+function openSheet({ title, body, foot = '', wide = false, short = false, onMount, onClose, id }) {
+  const scrim = document.createElement('div'); scrim.className = 'scrim';
+  scrim.innerHTML = `<div class="sheet ${wide ? 'wide' : ''} ${short ? 'short' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}" ${id ? `data-sheet="${esc(id)}"` : ''}>
+    <div class="sh"><h2>${esc(title)}</h2><button class="btn ghost iconbtn" data-close aria-label="סגירה">${ico('close')}</button></div>
+    <div class="sb">${body}</div>${foot ? `<div class="sf">${foot}</div>` : ''}</div>`;
+  document.body.appendChild(scrim);
+  const api = { el: scrim.querySelector('.sheet'), close: () => { scrim.remove(); S.sheets = S.sheets.filter(x => x !== api); onClose && onClose(); }, setBody: h => { api.el.querySelector('.sb').innerHTML = h; } };
+  scrim.addEventListener('click', e => {
+    if (e.target === scrim || e.target.closest('[data-close]')) { api.close(); return; }
+    const a = e.target.closest('[data-act]'); if (a && typeof ACTIONS !== 'undefined' && ACTIONS[a.dataset.act]) { e.preventDefault(); ACTIONS[a.dataset.act](a.dataset, a, e); }
+  });
+  S.sheets.push(api);
+  onMount && onMount(api.el, api);
+  const f = api.el.querySelector('.sb input, .sb textarea, .sb select'); if (f && window.innerWidth > 760) f.focus();
+  return api;
+}
+function askConfirm(msg, ok = 'אישור', danger = false) {
+  return new Promise(res => {
+    const s = openSheet({ title: 'אישור', short: true, body: `<p style="margin:0">${esc(msg)}</p>`, foot: `<button class="btn" data-no>ביטול</button><button class="btn ${danger ? 'danger' : 'primary'}" data-yes>${esc(ok)}</button>`, onClose: () => res(false) });
+    s.el.querySelector('[data-yes]').onclick = () => { res(true); s.close(); };
+    s.el.querySelector('[data-no]').onclick = () => s.close();
+  });
+}
+async function copyText(text, btn) {
+  try { await navigator.clipboard.writeText(text); toast('הועתק'); if (btn) { const o = btn.innerHTML; btn.innerHTML = 'הועתק ✓'; setTimeout(() => btn.innerHTML = o, 1500); } }
+  catch {
+    openSheet({ title: 'העתקה', short: true, body: `<p class="small muted" style="margin:0">ההעתקה האוטומטית חסומה כאן. סמנו את הטקסט והעתיקו.</p><textarea readonly style="min-height:120px">${esc(text)}</textarea>`, onMount: el => { const t = el.querySelector('textarea'); t.focus(); t.select(); } });
+  }
+}
+/* form helpers */
+const fv = (root, name) => { const el = root.querySelector(`[name="${name}"]`); if (!el) return undefined; if (el.type === 'checkbox') return el.checked; return el.value.trim(); };
+const opt = (v, l, sel) => `<option value="${esc(v)}" ${String(v) === String(sel ?? '') ? 'selected' : ''}>${esc(l)}</option>`;
+const fld = (label, inner, { req, hint, cls = '' } = {}) => `<div class="field ${cls}"><label>${esc(label)}${req ? ' <span class="req">*</span>' : ''}</label>${inner}${hint ? `<span class="hint">${esc(hint)}</span>` : ''}</div>`;
+const inp = (name, val = '', type = 'text', extra = '') => `<input type="${type}" name="${name}" id="f-${name}" value="${esc(val)}" ${extra}>`;
+const area = (name, val = '', extra = '') => `<textarea name="${name}" id="f-${name}" ${extra}>${esc(val)}</textarea>`;
+function guard(btn, fn) {
+  return async (...a) => {
+    if (btn.dataset.busy) return; btn.dataset.busy = '1'; btn.disabled = true; const o = btn.innerHTML; btn.innerHTML = 'שומר…';
+    try { return await fn(...a); } finally { delete btn.dataset.busy; btn.disabled = false; btn.innerHTML = o; }
+  };
+}
+
+/* ================= sign-in ================= */
+const Auth = {
+  async boot() {
+    sb = window.supabase.createClient(CFG.url, CFG.anonKey, { auth: { persistSession: true, storageKey: 'lgs-auth', autoRefreshToken: true, detectSessionInUrl: true } });
+    sb.auth.onAuthStateChange(ev => { if (ev === 'PASSWORD_RECOVERY') setTimeout(() => this.newPasswordSheet(), 50); });
+    const { data } = await sb.auth.getSession();
+    if (data && data.session) await this.afterAuth();
+  },
+  async afterAuth() {
+    const { data, error } = await sb.rpc('whoami');
+    if (error || !data) { S.isOwner = false; S.ownPersonId = null; return false; }
+    S.isOwner = !!data.admin; S.ownPersonId = data.personId || null;
+    if (!S.isOwner && !S.ownPersonId) return false;
+    await Store.startLive(); S.authed = true; S.loginNotice = '';
+    if (!S.isOwner) S.bizId = data.bizId;
+    return true;
+  },
+  async loginTeam(biz, code) {
+    let { data } = await sb.auth.getSession(); let session = data && data.session;
+    if (session && session.user && !session.user.is_anonymous) { await sb.auth.signOut(); session = null; }
+    if (!session) { const r = await sb.auth.signInAnonymously(); if (r.error) throw 'לא ניתן להתחבר כרגע. בדקו את החיבור לאינטרנט ונסו שוב.'; }
+    const r = await sb.rpc('login', { p_biz_code: biz, p_code: code });
+    if (r.error) throw /too_many/.test(r.error.message) ? 'יותר מדי ניסיונות שגויים. נסו שוב בעוד רבע שעה.' : 'לא ניתן להתחבר כרגע. נסו שוב.';
+    if (!r.data || !r.data.ok) throw 'קוד העסק או הקוד האישי שגויים.';
+    if (!(await this.afterAuth())) throw 'הכניסה נכשלה. נסו שוב.';
+  },
+  async loginAdmin(email, pw) {
+    const { error } = await sb.auth.signInWithPassword({ email, password: pw });
+    if (error) throw /confirm/i.test(error.message) ? 'צריך לאשר את המייל לפני הכניסה הראשונה.' : 'מייל או סיסמה שגויים.';
+    const ok = await this.afterAuth();
+    if (!ok || !S.isOwner) { await sb.auth.signOut(); S.isOwner = false; throw 'החשבון הזה אינו מנהל המערכת.'; }
+  },
+  async logout() {
+    try { const { data } = await sb.auth.getSession(); if (data.session && data.session.user.is_anonymous) await sb.rpc('logout'); } catch { }
+    try { await sb.auth.signOut(); } catch { }
+    Store.stopLive(); S.isOwner = false; S.ownPersonId = null; S.authed = false; S.viewAs = null; S.bizId = null;
+    location.hash = ''; render();
+  },
+  async checkRevoked() {
+    if (Store.mode !== 'remote' || !S.authed) return;
+    try {
+      const { data, error } = await sb.rpc('whoami'); if (error) return;
+      if (!data || (!data.admin && !data.personId)) {
+        S.sheets.slice().forEach(x => x.close());
+        Store.stopLive(); S.isOwner = false; S.ownPersonId = null; S.authed = false;
+        S.loginNotice = 'הכניסה שלך הסתיימה — ייתכן שהקוד הוחלף או שהגישה בוטלה. היכנסו עם הקוד העדכני.';
+        render();
+      }
+    } catch { }
+  },
+  async resetPassword(email) {
+    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+    if (error) throw 'לא ניתן לשלוח מייל כרגע.';
+  },
+  newPasswordSheet() {
+    const s = openSheet({
+      title: 'סיסמה חדשה', short: true, body: fld('סיסמה חדשה (לפחות 10 תווים)', `<input type="password" name="pw" autocomplete="new-password">`) + '<div class="err" data-err></div>',
+      foot: `<button class="btn primary" data-save>שמירה</button>`, onMount: el => {
+        const btn = el.querySelector('[data-save]');
+        btn.onclick = guard(btn, async () => {
+          const pw = fv(el, 'pw'); if ((pw || '').length < 10) { el.querySelector('[data-err]').textContent = 'לפחות 10 תווים.'; return; }
+          const { error } = await sb.auth.updateUser({ password: pw });
+          if (error) { el.querySelector('[data-err]').textContent = 'השמירה נכשלה. נסו שוב.'; return; }
+          s.close(); toast('הסיסמה עודכנה'); if (await this.afterAuth()) render();
+        });
+      }
+    });
+  }
+};
+function bindLogin() {
+  $$('[data-lmode]').forEach(b => b.onclick = () => { S.loginMode = b.dataset.lmode; render(); });
+  const err = t => { $('#lgErr').textContent = t; };
+  const ft = $('#loginTeam');
+  if (ft) {
+    try { const last = localStorage.getItem('lgs-last-biz'); if (last) $('#lgBiz').value = last; } catch { }
+    ft.onsubmit = async e => {
+      e.preventDefault(); const btn = ft.querySelector('[type=submit]'); if (btn.disabled) return;
+      const biz = $('#lgBiz').value.trim(), code = $('#lgCode').value.trim();
+      if (!biz || !code) { err('הזינו קוד עסק וקוד אישי.'); return; }
+      btn.disabled = true; btn.textContent = 'מתחבר…'; err('');
+      try { await Auth.loginTeam(biz, code); try { localStorage.setItem('lgs-last-biz', biz.toUpperCase()); } catch { } location.hash = ''; render(); }
+      catch (x) { err(typeof x === 'string' ? x : 'הכניסה נכשלה. נסו שוב.'); btn.disabled = false; btn.textContent = 'כניסה'; }
+    };
+  }
+  const fa = $('#loginAdmin');
+  if (fa) {
+    fa.onsubmit = async e => {
+      e.preventDefault(); const btn = fa.querySelector('[type=submit]'); if (btn.disabled) return;
+      btn.disabled = true; btn.textContent = 'מתחבר…'; err('');
+      try { await Auth.loginAdmin($('#lgEmail').value.trim(), $('#lgPw').value); location.hash = ''; render(); }
+      catch (x) { err(typeof x === 'string' ? x : 'הכניסה נכשלה.'); btn.disabled = false; btn.textContent = 'כניסה'; }
+    };
+    $('#lgReset').onclick = async () => { const em = $('#lgEmail').value.trim(); if (!em) { err('הזינו את המייל ואז לחצו שוב.'); return; } try { await Auth.resetPassword(em); err(''); toast('נשלח מייל לאיפוס סיסמה'); } catch (x) { err(x); } };
+  }
+}
+
+/* ================= navigation ================= */
+function navFor(c) {
+  if (c.admin) return {
+    tabs: [['businesses', 'העסקים', 'home'], ['leads', 'פניות', 'leads'], ['objections', 'התנגדויות', 'obj'], ['more', 'עוד', 'more']],
+    side: [['businesses', 'העסקים שלי'], ['sec', 'העסק הפעיל'], ['dash', 'לוח העסק'], ['leads', 'פניות'], ['objections', 'התנגדויות ותשובות'], ['goals', 'יעדים חודשיים'], ['cycles', 'מחזורי שיפור'], ['forms', 'שאלונים'], ['services', 'שירותים ומוצרים'], ['team', 'צוות'], ['biz', 'כרטיס העסק'], ['sec', 'כללי'], ['templates', 'תבניות כלליות']]
+  };
+  if (c.role === 'manager') return {
+    tabs: [['dash', 'לוח', 'dash'], ['leads', 'פניות', 'leads'], ['objections', 'התנגדויות', 'obj'], ['more', 'עוד', 'more']],
+    side: [['dash', 'לוח העסק'], ['today', 'היום שלי'], ['leads', 'פניות'], ['objections', 'התנגדויות ותשובות'], ['team', 'צוות'], ['services', 'שירותים ומוצרים'], ['forms', 'שאלונים'], ['goals', 'יעדים'], ['cycles', 'מחזורי שיפור'], ['biz', 'כרטיס העסק'], ['profile', 'פרופיל אישי']]
+  };
+  return {
+    tabs: [['today', 'היום', 'today'], ['leads', 'הפניות שלי', 'leads'], ['objections', 'התנגדויות', 'obj'], ['more', 'עוד', 'more']],
+    side: [['today', 'היום שלי'], ['leads', 'הפניות שלי'], ['objections', 'התנגדויות ותשובות'], ['services', 'שירותים'], ['forms', 'שאלונים'], ['feedback', 'משוב ומשימות'], ['goals', 'היעד שלי'], ['profile', 'פרופיל אישי']]
+  };
+}
+const SCREEN_TITLES = { businesses: 'העסקים שלי', dash: 'לוח העסק', today: 'היום שלי', leads: 'פניות', lead: 'כרטיס פנייה', objections: 'התנגדויות ותשובות', services: 'שירותים ומוצרים', forms: 'שאלונים', goals: 'יעדים חודשיים', cycles: 'מחזורי שיפור', cycle: 'מחזור שיפור', team: 'צוות', biz: 'כרטיס העסק', profile: 'פרופיל אישי', feedback: 'משוב ומשימות', more: 'עוד', templates: 'תבניות כלליות', join: 'הצטרפות' };
+const homeOf = c => c.admin ? 'businesses' : c.role === 'manager' ? 'dash' : c.role === 'rep' ? 'today' : 'join';
+function go(r) { if (location.hash !== '#' + r) location.hash = r; else render(); }
+function parseRoute() {
+  const h = (location.hash || '').slice(1); const c = ctx();
+  if (!h) return { name: homeOf(c) };
+  const m = h.match(/^(lead|cycle|bizx)-([A-Za-z0-9]+)$/); if (m) return { name: m[1], id: m[2] };
+  return { name: SCREEN_TITLES[h] ? h : homeOf(c) };
+}
+
+/* ================= shell ================= */
+function render() {
+  if (!Store.ready) return;
+  resolveIdentity();
+  const c = ctx(); const r = parseRoute(); S.route = r.name;
+  const app = $('#app');
+  if (c.role === 'guest') { app.innerHTML = viewLogin(); bindLogin(); document.title = 'Louder Growth System'; return; }
+  if (c.admin && !S.bizId) { const first = Store.all('biz').filter(b => b.status !== 'ended').sort((a, b) => (a.createdAt || '').localeCompare(b.createdAt || ''))[0]; if (first) S.bizId = first.id; }
+  let html;
+  try { html = (VIEWS[r.name] || VIEWS[homeOf(c)])(c, r); } catch (e) { console.error(e); html = `<div class="notice red">שגיאה בהצגת המסך. רעננו את העמוד.</div>`; }
+  app.innerHTML = shell(c, r, html);
+  bindMain(c, r);
+}
+function shell(c, r, inner) {
+  const nav = c.role === 'guest' ? { tabs: [], side: [] } : navFor(c);
+  const b = activeBiz();
+  const cur = r.name === 'lead' ? 'leads' : r.name === 'cycle' ? 'cycles' : r.name;
+  const bizTitle = r.name === 'businesses' || r.name === 'templates' ? 'כל העסקים' : (b ? b.name : (c.admin ? 'בחרו עסק' : ''));
+  const switcher = c.admin && !S.viewAs && Store.all('biz').length ? `<label class="bizswitch"><span class="hidden">עסק פעיל</span><select id="bizSwitch" aria-label="עסק פעיל">${Store.all('biz').sort((x, y) => x.name.localeCompare(y.name, 'he')).map(x => opt(x.id, x.name + (x.status === 'ended' ? ' (הסתיים)' : ''), S.bizId)).join('')}</select></label>` : '';
+  const viewBanner = c.viewing ? `<div class="banner"><span>צפייה כ<b>${esc(c.person.name)}</b> · ${esc(roleLabel(c.role))} · ${esc(b ? b.name : '')}</span><button id="exitView">חזרה לתצוגת מנהל</button></div>` : '';
+  const stale = Store.stale ? `<div class="banner warn">לא ניתן להגיע לנתונים כרגע. מה שמוצג עשוי להיות לא מעודכן.</div>` : '';
+  const local = Store.mode === 'local' ? `<div class="banner warn">מצב תצוגה מקדימה: הנתונים נשמרים רק בדפדפן הזה.</div>` : '';
+  return `${viewBanner}${stale}${local}<div class="shell">
+  <aside class="side" aria-label="ניווט">
+    <div class="brandline"><img class="logo" src="${LOGO}" alt="LOUDER"><span class="appname">Louder Growth System</span></div>
+    <nav class="nav">${nav.side.map(([k, l]) => k === 'sec' ? `<div class="sec">${esc(l)}</div>` : `<a href="#${k}" class="${cur === k ? 'on' : ''}">${esc(l)}</a>`).join('')}</nav>
+    <div class="who">${c.admin ? esc(ADMIN_NAME) + ' · מנהל המערכת' : c.person ? esc(c.person.name) + ' · ' + esc(roleLabel(c.role)) : ''}${Store.mode === 'remote' && !c.viewing ? `<button class="btn sm ghost" data-logout style="margin-top:6px;padding:0">יציאה</button>` : ''}</div>
+  </aside>
+  <div class="main">
+    <header class="top"><img class="mlogo" src="${LOGO}" alt="LOUDER"><div class="titles"><div class="biz">${esc(bizTitle)}</div><div class="screen">${esc(SCREEN_TITLES[r.name] || '')}</div></div>${r.name !== 'businesses' && r.name !== 'templates' ? switcher : ''}</header>
+    <main class="content" id="main">${inner}</main>
+  </div></div>
+  <nav class="tabs" aria-label="ניווט ראשי">${nav.tabs.map(([k, l, i]) => `<a href="#${k}" class="${cur === k || (k === 'more' && !nav.tabs.some(t => t[0] === cur)) ? 'on' : ''}">${ico(i, 22)}<span>${esc(l)}</span></a>`).join('')}</nav>`;
+}
+function bindMain(c, r) {
+  const sw = $('#bizSwitch'); if (sw) sw.onchange = () => { S.bizId = sw.value; try { localStorage.setItem('lgs-biz', S.bizId); } catch { } S.filters = {}; render(); };
+  const ex = $('#exitView'); if (ex) ex.onclick = () => { S.viewAs = null; go('businesses'); };
+  $$('[data-logout]').forEach(b => b.onclick = () => Auth.logout());
+  const main = $('#main');
+  main.onclick = e => {
+    const link = e.target.closest('a'); if (link && !link.dataset.act) return;
+    const a = e.target.closest('[data-act]'); if (!a) return;
+    const fn = ACTIONS[a.dataset.act]; if (fn) { e.preventDefault(); e.stopPropagation(); fn(a.dataset, a, e); }
+  };
+  main.oninput = e => { const a = e.target.closest('[data-input]'); if (a && INPUTS[a.dataset.input]) INPUTS[a.dataset.input](a); };
+  main.onchange = e => { const a = e.target.closest('[data-change]'); if (a && INPUTS[a.dataset.change]) INPUTS[a.dataset.change](a); };
+  document.title = 'Louder Growth System';
+  if (r.name === 'team') loadLastLogins();
+}
+const needBiz = c => `<div class="empty"><strong>${c.admin ? 'עדיין אין עסק פעיל' : 'החשבון לא משויך לעסק'}</strong>${c.admin ? 'פתחו עסק ראשון כדי להתחיל.' : 'פנו לרון כדי לשייך אתכם לעסק.'}${c.admin ? `<div style="margin-top:12px"><button class="btn primary" data-act="newBiz">פתיחת עסק</button></div>` : ''}</div>`;
+
+/* ================= lead row ================= */
+function leadRow(l, { showOwner = false, queue = '' } = {}) {
+  const svc = l.serviceId ? Store.get('services', l.serviceId) : null;
+  const stripe = isOverdue(l) ? 'red' : isToday(l) ? 'amber' : l.stage === 'new' ? 'blue' : isWon(l) ? 'green' : '';
+  return `<div class="item clickable" data-act="openLead" data-id="${l.id}">
+    <span class="stripe ${stripe}"></span>
+    <div class="body">
+      <div class="spread"><span class="name">${esc(l.name)}</span>${leadStatusChip(l)}</div>
+      <div class="meta">${svc ? `<span>${esc(svc.name)}</span>` : ''}${showOwner ? `<span>אחראי: ${esc(personName(l.ownerId))}</span>` : ''}${l.source ? `<span>${esc(l.source)}</span>` : ''}</div>
+      ${l.lastSummary ? `<div class="summary">סוכם: ${esc(l.lastSummary)}</div>` : ''}
+      ${isOpen(l) ? `<div class="next"><b>הבא:</b> ${esc(l.nextAction || 'לא נקבעה פעולה')}${l.nextAt ? ` · <span class="num">${esc(fmtWhen(l.nextAt))}</span>` : ''}</div>` : ''}
+      <div class="acts" style="margin-top:6px">
+        <button class="btn sm primary" data-act="callUpdate" data-id="${l.id}" data-queue="${queue}">עדכון שיחה</button>
+        ${l.phone ? `<a class="btn sm" href="tel:${esc(normPhone(l.phone))}" data-stop aria-label="חיוג ל-${esc(l.phone)}">${ico('phone', 17)}<span class="ltr">${esc(l.phone)}</span></a><a class="btn sm" href="${esc(waLink(l.phone))}" target="_blank" rel="noopener" data-stop aria-label="וואטסאפ">${ico('wa', 17)} וואטסאפ</a>` : ''}
+      </div>
+    </div></div>`;
+}
+
+/* ================= views ================= */
+const VIEWS = {};
+function viewLogin() {
+  const mode = S.loginMode || 'team';
+  return `<div class="loginwrap"><div class="card stack loginbox">
+    <img src="${LOGO}" alt="LOUDER" class="loginlogo">
+    <h1 class="logintitle">Louder Growth System</h1>
+    ${S.loginNotice ? `<div class="notice amber">${esc(S.loginNotice)}</div>` : ''}
+    <div class="seg" role="tablist"><button type="button" data-lmode="team" class="${mode === 'team' ? 'on' : ''}">כניסת צוות</button><button type="button" data-lmode="admin" class="${mode === 'admin' ? 'on' : ''}">כניסת מנהל</button></div>
+    ${mode === 'team' ? `<form class="stack" id="loginTeam" autocomplete="on">
+      ${fld('קוד עסק', `<input type="text" id="lgBiz" inputmode="text" autocapitalize="characters" autocomplete="organization" spellcheck="false" class="codein" maxlength="12" placeholder="לדוגמה NG4K21">`)}
+      ${fld('קוד אישי', `<input type="password" id="lgCode" autocapitalize="characters" autocomplete="current-password" spellcheck="false" class="codein" maxlength="12" placeholder="הקוד שקיבלתם">`)}
+      <div id="lgErr" class="err" role="alert"></div>
+      <button class="btn primary" type="submit">כניסה</button>
+      <p class="small muted" style="margin:0">את הקודים מקבלים מרון מגן או ממנהל העסק.</p></form>`
+    : `<form class="stack" id="loginAdmin" autocomplete="on">
+      ${fld('מייל', `<input type="email" id="lgEmail" autocomplete="username">`)}
+      ${fld('סיסמה', `<input type="password" id="lgPw" autocomplete="current-password">`)}
+      <div id="lgErr" class="err" role="alert"></div>
+      <button class="btn primary" type="submit">כניסה</button>
+      <button class="btn ghost sm" type="button" id="lgReset">שכחתי סיסמה</button></form>`}
+  </div></div>`;
+}
+VIEWS.businesses = c => {
+  if (!c.admin) return VIEWS[homeOf(c)](c);
+  const all = Store.all('biz').sort((a, b) => (a.status === 'ended') - (b.status === 'ended') || a.name.localeCompare(b.name, 'he'));
+  const head = `<div class="spread"><form class="row" id="jumpForm" style="gap:6px"><input type="text" id="jumpCode" placeholder="מעבר לעסק לפי קוד" aria-label="מעבר לעסק לפי קוד" class="codein" style="width:190px" maxlength="12"><button class="btn sm" data-act="jumpBiz">מעבר</button></form><button class="btn primary" data-act="newBiz">פתיחת עסק</button></div>
+  <p class="muted small" style="margin:-6px 0 0">${all.length ? `${all.filter(b => b.status === 'active').length} עסקים בליווי פעיל` : ''}</p>`;
+  if (!all.length) return head + `<div class="empty"><strong>עדיין לא נפתח עסק</strong>פתחו סביבת עבודה ראשונה עם שם עסק ואיש קשר בלבד. את השאר משלימים בהמשך.</div>`;
+  const rows = all.map(b => {
+    const st = BIZ_STATUS[b.status] || BIZ_STATUS.setup;
+    const leads = Store.all('leads').filter(l => l.bizId === b.id);
+    const overdue = leads.filter(isOverdue).length;
+    const m = thisMonth(b.tz);
+    const g = Store.all('goals').find(x => x.bizId === b.id && x.month === m && x.scope === 'team' && !x.archived);
+    let goalH = '<span class="muted">טרם הוגדר יעד</span>';
+    if (g) { const k = goalCalc(g); goalH = `<div class="stack" style="gap:4px;min-width:150px"><span class="num">${g.metric === 'value' ? moneyH(k.value, b.currency) + ' מתוך ' + moneyH(k.target, b.currency) : `${k.value} מתוך ${k.target} עסקאות`}</span><div class="meter ${k.pct >= 100 ? 'done' : ''}"><i style="width:${Math.min(100, k.pct)}%"></i></div><span class="small muted num">${fmtPct(k.pct)}${k.missing.length ? ' · נתון חלקי' : ''}</span></div>`; }
+    const nr = nextReview(b.id);
+    return `<tr class="clickable" data-act="enterBiz" data-id="${b.id}">
+      <td><b>${esc(b.name)}</b><div class="small muted">${esc(b.contact || '')}${bizCode(b.id) ? ` · קוד <span class="ltr">${esc(bizCode(b.id))}</span>` : ''}</div></td>
+      <td><span class="chip ${st[1]}">${st[0]}</span></td>
+      <td>${goalH}</td>
+      <td>${overdue ? `<button class="linknum" style="color:var(--red)" data-act="overdueOf" data-id="${b.id}">${overdue} פניות באיחור</button>` : '<span class="muted">אין</span>'}</td>
+      <td class="num">${nr ? esc(fmtDate(nr + 'T12:00')) : '<span class="muted">לא נקבעה</span>'}</td></tr>`;
+  }).join('');
+  return head + `<div class="tablewrap"><table><thead><tr><th>עסק</th><th>סטטוס ליווי</th><th>יעד החודש</th><th>באיחור</th><th>בדיקת שיפור קרובה</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+};
+
+VIEWS.dash = c => {
+  const b = activeBiz(); if (!b) return needBiz(c);
+  const leads = Store.all('leads').filter(l => l.bizId === b.id);
+  const m = thisMonth(b.tz);
+  const people = bizPeople(b.id);
+  const overdue = leads.filter(isOverdue);
+  const teamGoal = Store.all('goals').find(g => g.bizId === b.id && g.month === m && g.scope === 'team' && !g.archived);
+  const wonM = leads.filter(l => isWon(l) && l.closedAt && monthOf(l.closedAt, b.tz) === m);
+  const perRep = people.map(p => {
+    const mine = leads.filter(l => l.ownerId === p.id);
+    const w = wonM.filter(l => l.closedBy === p.id);
+    return `<tr><td><b>${esc(p.name)}</b><div class="small muted">${esc(roleLabel(p.role))}</div></td><td class="num">${mine.filter(isOpen).length}</td><td class="num">${mine.filter(isOverdue).length ? `<button class="linknum" style="color:var(--red)" data-act="overdueRep" data-id="${p.id}">${mine.filter(isOverdue).length}</button>` : 0}</td><td class="num">${w.length}</td><td class="num">${moneyH(w.reduce((s, l) => s + (Number(l.dealAmount) || 0), 0), b.currency)}</td></tr>`;
+  }).join('');
+  const ts = topServices(b.id, m);
+  const cyc = Store.all('cycles').filter(x => x.bizId === b.id && x.status !== 'closed');
+  return `<div class="grid3">
+    <div class="card stat"><b>${leads.filter(isOpen).length}</b><span>פניות פתוחות</span></div>
+    <div class="card stat"><b style="color:${overdue.length ? 'var(--red)' : 'inherit'}">${overdue.length}</b><span>${overdue.length ? `<button class="linknum" data-act="overdueOf" data-id="${b.id}">פניות באיחור — הצגה</button>` : 'פניות באיחור'}</span></div>
+    <div class="card stat"><b>${wonM.length}</b><span>עסקאות שנסגרו ב${esc(monthLabel(m))}</span></div></div>
+    <div class="card stack"><div class="spread"><h2>יעד הצוות · ${esc(monthLabel(m))}</h2>${c.admin ? `<button class="btn sm" data-act="go" data-to="goals">ניהול יעדים</button>` : '<span class="chip plain">לקריאה בלבד</span>'}</div>${teamGoal ? goalBlock(teamGoal) : '<p class="muted" style="margin:0">טרם הוגדר יעד</p>'}</div>
+    <div class="sect-h"><h2>ביצועי הצוות החודש</h2></div>
+    ${people.length ? `<div class="tablewrap"><table><thead><tr><th>שם</th><th>פתוחות</th><th>באיחור</th><th>נסגרו</th><th>שווי</th></tr></thead><tbody>${perRep}</tbody></table></div>` : `<div class="empty">עדיין אין אנשי צוות. ${c.admin || c.role === 'manager' ? 'הוסיפו נציגים במסך הצוות.' : ''}</div>`}
+    <div class="grid2">
+      <div class="card stack"><h2>שירותים שהובילו החודש</h2>${ts.length ? `<ol style="margin:0;padding-inline-start:20px">${ts.map(x => `<li>${esc(x.s.name)} · <span class="num">${x.n}</span> עסקאות</li>`).join('')}</ol>` : '<p class="muted" style="margin:0">עדיין אין עסקאות סגורות עם שירות משויך.</p>'}</div>
+      <div class="card stack"><h2>מחזורי שיפור פעילים</h2>${cyc.length ? cyc.map(x => { const s = implStats(x.id); return `<div class="spread"><button class="linknum" data-act="openCycle" data-id="${x.id}">${esc(x.title || x.finding)}</button><span class="small num">${s.pct === null ? 'אין מספיק נתונים' : fmtPct(s.pct) + ` יישום · ${s.n} מקרים`}</span></div>`; }).join('') : '<p class="muted" style="margin:0">אין מחזור פעיל.</p>'}</div>
+    </div>`;
+};
+
+VIEWS.today = c => {
+  if (c.admin) return `<div class="empty"><strong>"היום שלי" הוא מסך של נציג</strong>כדי לראות אותו כמו נציג, פתחו את מסך הצוות ובחרו "צפייה כ…".<div style="margin-top:12px"><button class="btn" data-act="go" data-to="team">למסך הצוות</button></div></div>`;
+  if (!c.bizId) return needBiz(c);
+  const mine = Store.all('leads').filter(l => l.bizId === c.bizId && l.ownerId === c.personId && isOpen(l));
+  const over = mine.filter(isOverdue).sort((a, b) => a.nextAt.localeCompare(b.nextAt));
+  const ids = new Set(over.map(l => l.id));
+  const newOnes = mine.filter(l => !ids.has(l.id) && l.stage === 'new').sort((a, b) => (a.createdAt || '').localeCompare(b.createdAt || ''));
+  newOnes.forEach(l => ids.add(l.id));
+  const today = mine.filter(l => !ids.has(l.id) && isToday(l)).sort((a, b) => a.nextAt.localeCompare(b.nextAt));
+  S.queue = [...over, ...today, ...newOnes].map(l => l.id);
+  const sec = (t, arr, extra = '') => arr.length ? `<div class="sect-h"><h2>${t} <span class="muted num">(${arr.length})</span></h2>${extra}</div><div class="list">${arr.map(l => leadRow(l, { queue: 'today' })).join('')}</div>` : '';
+  const done = !over.length && !today.length && !newOnes.length;
+  return `<div class="spread"><p class="muted" style="margin:0">${new Date().toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'long' })}</p><button class="btn" data-act="newLead">פנייה חדשה</button></div>
+    ${done ? `<div class="empty"><strong>סיימת את כל הפעולות להיום</strong>פניות חדשות ופולואפים שייקבעו יופיעו כאן.</div>` : ''}
+    ${sec('באיחור', over)}${sec('פעולות להיום', today)}${sec('פניות חדשות שממתינות למענה', newOnes)}`;
+};
+
+VIEWS.leads = c => {
+  const b = activeBiz(); if (!b) return needBiz(c);
+  const f = S.filters; let arr = visibleLeads();
+  const q = (f.q || '').trim().toLowerCase();
+  if (q) arr = arr.filter(l => [l.name, l.phone, l.email, l.lastSummary].join(' ').toLowerCase().includes(q) || normPhone(l.phone).includes(q.replace(/\D/g, '') || '§'));
+  if (f.owner) arr = arr.filter(l => l.ownerId === f.owner);
+  if (f.service) arr = arr.filter(l => l.serviceId === f.service);
+  if (f.stage) arr = arr.filter(l => l.stage === f.stage);
+  if (f.source) arr = arr.filter(l => l.source === f.source);
+  if (f.when === 'overdue') arr = arr.filter(isOverdue);
+  else if (f.when === 'today') arr = arr.filter(isToday);
+  else if (f.when === 'week') arr = arr.filter(l => isOpen(l) && l.nextAt && new Date(l.nextAt) < addDays(dayStart(), 7));
+  else if (f.when === 'open') arr = arr.filter(isOpen);
+  else if (f.when === 'closed') arr = arr.filter(l => !isOpen(l));
+  arr.sort((a, b) => (isOpen(b) - isOpen(a)) || (a.nextAt || '9').localeCompare(b.nextAt || '9') || (b.updatedAt || '').localeCompare(a.updatedAt || ''));
+  S.queue = arr.filter(isOpen).map(l => l.id);
+  const people = bizPeople(b.id), svcs = Store.all('services').filter(s => s.bizId === b.id);
+  const team = c.role !== 'rep';
+  return `<div class="spread"><span class="muted">${arr.length} פניות</span><div class="row">${team ? `<button class="btn" data-act="exportLeads">ייצוא לאקסל</button>` : ''}<button class="btn primary" data-act="newLead">פנייה חדשה</button></div></div>
+  <div class="filters" role="search">
+    <input type="search" placeholder="חיפוש שם, טלפון או מייל" value="${esc(f.q || '')}" data-input="fq" aria-label="חיפוש">
+    ${team ? `<select data-change="fowner" aria-label="נציג"><option value="">כל הנציגים</option>${people.map(p => opt(p.id, p.name, f.owner)).join('')}</select>` : ''}
+    <select data-change="fstage" aria-label="סטטוס"><option value="">כל הסטטוסים</option>${stagesOf(b).map(s => opt(s.key, s.label, f.stage)).join('')}</select>
+    <select data-change="fservice" aria-label="שירות"><option value="">כל השירותים</option>${svcs.map(s => opt(s.id, s.name, f.service)).join('')}</select>
+    <select data-change="fsource" aria-label="מקור"><option value="">כל המקורות</option>${(b.sources || DEFAULT_SOURCES).map(s => opt(s, s, f.source)).join('')}</select>
+    <select data-change="fwhen" aria-label="מועד חזרה"><option value="">כל המועדים</option>${[['overdue', 'באיחור'], ['today', 'להיום'], ['week', 'בשבוע הקרוב'], ['open', 'פתוחות'], ['closed', 'סגורות / אבודות']].map(([v, l]) => opt(v, l, f.when)).join('')}</select>
+    ${Object.values(f).some(Boolean) ? `<button class="btn sm ghost" data-act="clearFilters">ניקוי</button>` : ''}
+  </div>
+  ${arr.length ? `<div class="list">${arr.map(l => leadRow(l, { showOwner: team, queue: 'list' })).join('')}</div>` : `<div class="empty"><strong>אין פניות להצגה</strong>${Object.values(f).some(Boolean) ? 'נסו לנקות את הסינון.' : 'פתחו פנייה ראשונה עם שם ודרך קשר אחת.'}</div>`}`;
+};
+
+VIEWS.lead = (c, r) => {
+  const l = Store.get('leads', r.id);
+  if (!l || !canSeeLead(l)) return `<div class="empty"><strong>הפנייה לא זמינה</strong>היא לא קיימת או שאין לכם הרשאה לצפות בה.<div style="margin-top:12px"><button class="btn" data-act="go" data-to="leads">לרשימת הפניות</button></div></div>`;
+  if (c.admin && l.bizId !== S.bizId) { S.bizId = l.bizId; }
+  const b = bizOf(l.bizId) || {}; const svc = l.serviceId ? Store.get('services', l.serviceId) : null;
+  const hist = (l.history || []).slice().reverse();
+  const evText = h => {
+    const by = esc(personName(h.by));
+    switch (h.type) {
+      case 'create': return `<b>${by}</b> פתח/ה את הפנייה`;
+      case 'call': return `<b>${by}</b> עדכן/ה שיחה${h.from !== h.to && h.to ? ` · ${esc(h.fromL || '')} ← ${esc(h.toL || '')}` : ''}${h.text ? `<div>${esc(h.text)}</div>` : ''}${h.next ? `<div class="small muted">הבא: ${esc(h.next)}${h.nextAt ? ' · ' + esc(fmtDT(h.nextAt)) : ''}</div>` : ''}${h.amount ? `<div class="small">סכום עסקה: ${moneyH(h.amount, b.currency)}</div>` : ''}${h.reason ? `<div class="small">סיבה: ${esc(h.reason)}</div>` : ''}`;
+      case 'reassign': return `<b>${by}</b> העביר/ה מ${esc(personName(h.from))} ל${esc(personName(h.to))}`;
+      case 'reopen': return `<b>${by}</b> פתח/ה מחדש את הפנייה${h.text ? ' · ' + esc(h.text) : ''}`;
+      case 'file': return `<b>${by}</b> צירף/ה קובץ: ${esc(h.text)}`;
+      case 'edit': return `<b>${by}</b> עדכן/ה פרטים${h.text ? ': ' + esc(h.text) : ''}`;
+      case 'amount': return `<b>${by}</b> תיקן/ה סכום עסקה: ${moneyH(h.from, b.currency)} ← ${moneyH(h.to, b.currency)}`;
+      default: return esc(h.text || '');
+    }
+  };
+  return `<div class="row"><button class="btn sm ghost" data-act="back">→ חזרה</button></div>
+  <div class="card stack">
+    <div class="spread"><h1 style="font-size:22px">${esc(l.name)}</h1>${leadStatusChip(l)}</div>
+    <div class="row">${l.phone ? `<a class="btn sm" href="tel:${esc(normPhone(l.phone))}">${ico('phone', 17)}<span class="ltr">${esc(l.phone)}</span></a><a class="btn sm" href="${esc(waLink(l.phone))}" target="_blank" rel="noopener">${ico('wa', 17)} וואטסאפ</a>` : ''}${l.email ? `<a class="btn sm" href="mailto:${esc(l.email)}"><span class="ltr">${esc(l.email)}</span></a>` : ''}</div>
+    ${isOpen(l) ? `<div class="notice ${isOverdue(l) ? 'red' : isToday(l) ? 'amber' : ''}"><b>הפעולה הבאה:</b> ${esc(l.nextAction || 'לא נקבעה')} ${l.nextAt ? '· ' + esc(fmtWhen(l.nextAt)) : ''} · <span>אחראי: ${esc(personName(l.ownerId))}</span></div>` : ''}
+    ${l.lastSummary ? `<div><span class="small muted">סיכום אחרון</span><div>${esc(l.lastSummary)}</div></div>` : ''}
+    <div class="row"><button class="btn primary" data-act="callUpdate" data-id="${l.id}">עדכון שיחה</button><button class="btn" data-act="objFromLead" data-id="${l.id}">התנגדויות</button><button class="btn" data-act="editLead" data-id="${l.id}">עריכת פרטים</button></div>
+  </div>
+  <div class="grid2">
+    <div class="card stack"><h2>פרטים</h2><dl class="kv">
+      <dt>שירות מבוקש</dt><dd>${svc ? `<button class="linknum" data-act="viewService" data-id="${svc.id}">${esc(svc.name)}</button>` : '—'}</dd>
+      <dt>מקור פנייה</dt><dd>${esc(l.source || '—')}</dd>
+      <dt>סכום פוטנציאלי</dt><dd>${l.potential ? moneyH(l.potential, b.currency) : '—'}</dd>
+      <dt>נכנסה</dt><dd class="num">${esc(fmtDT(l.createdAt))}</dd>
+      ${l.firstOfferAt ? `<dt>הצעה ראשונה</dt><dd class="num">${esc(fmtDT(l.firstOfferAt))}</dd>` : ''}
+      ${isWon(l) ? `<dt>נסגרה</dt><dd class="num">${esc(fmtDT(l.closedAt))} · ${esc(personName(l.closedBy))}</dd><dt>סכום העסקה</dt><dd>${l.dealAmount ? moneyH(l.dealAmount, b.currency) : `<span class="chip amber">חסר סכום</span>`} <button class="btn sm ghost" data-act="fixAmount" data-id="${l.id}">תיקון סכום</button></dd>` : ''}
+      ${stageOf(l).kind === 'lost' ? `<dt>סיבת אובדן</dt><dd>${esc(l.lostReason || '')}${l.lostNote ? ' · ' + esc(l.lostNote) : ''}</dd>` : ''}
+      <dt>אחראי</dt><dd>${esc(personName(l.ownerId))}</dd>
+      ${l.notes ? `<dt>הערות</dt><dd>${esc(l.notes)}</dd>` : ''}
+    </dl>${!isOpen(l) ? `<button class="btn sm" data-act="reopenLead" data-id="${l.id}">פתיחה מחדש</button>` : ''}</div>
+    <div class="card stack"><div class="spread"><h2>קבצים</h2><button class="btn sm" data-act="leadFile" data-id="${l.id}">הוספת קובץ</button></div>${filesList(l.files)}</div>
+  </div>
+  <div class="card stack"><h2>ציר זמן</h2><div class="tl">${hist.map(h => `<div class="ev ${h.type === 'call' ? '' : 'sys'}"><span class="dot"></span><div><div class="t num">${esc(fmtDT(h.t))}</div><div class="x">${evText(h)}</div></div></div>`).join('') || '<p class="muted">אין עדיין פעילות.</p>'}</div></div>`;
+};
+function filesList(files, removable) {
+  if (!files || !files.length) return '<p class="muted small" style="margin:0">אין קבצים.</p>';
+  return `<div class="files">${files.map((f, i) => { const u = Files.url(f); return `<div class="file"><span class="fn">${f.path ? `<a href="#" data-fpath="${esc(f.path)}">${esc(f.name)}</a>` : u ? `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(f.name || f.link)}</a>` : esc(f.name || f.link || 'קובץ')}<div class="small muted">${esc(f.link ? 'קישור' : (FILE_TYPES[f.type] || ''))}${f.size ? ' · ' + Math.max(1, Math.round(f.size / 1024)) + 'KB' : ''} · ${esc(personName(f.by))} · ${esc(fmtDate(f.at))}</div></span>${removable ? `<button class="btn sm ghost" data-rmfile="${i}">הסרה</button>` : ''}</div>`; }).join('')}</div>`;
+}
+
+VIEWS.objections = c => {
+  const b = activeBiz(); if (!b) return needBiz(c);
+  return `<div class="stack">${objLibraryHTML(c, b, S.filters.oq || '')}</div>`;
+};
+function objList(bizId, q) {
+  let arr = Store.all('objections').filter(o => o.bizId === bizId && o.status === 'published');
+  const n = s => String(s || '').toLowerCase().replace(/[״"'׳]/g, '');
+  const qq = n(q).trim();
+  if (qq) { const words = qq.split(/\s+/); arr = arr.map(o => { const hay = n([o.says, o.keywords, o.quick, o.clarify].join(' ')); const sc = words.filter(w => hay.includes(w)).length + (n(o.says).includes(qq) ? 3 : 0); return { o, sc }; }).filter(x => x.sc).sort((a, b) => b.sc - a.sc).map(x => x.o); }
+  else arr.sort((a, b) => (a.order ?? 99) - (b.order ?? 99) || a.says.localeCompare(b.says, 'he'));
+  return arr;
+}
+function objCard(o, c) {
+  const svcs = (o.serviceIds || []).map(id => Store.get('services', id)).filter(Boolean);
+  return `<article class="obj">
+    <div class="says">הלקוח אומר: ״${esc(o.says)}״</div>
+    <div class="quick">${esc(o.quick)}</div>
+    <div class="row"><button class="btn sm" data-act="copyObj" data-id="${o.id}">${ico('copy', 16)} העתקה</button>${c && c.admin ? `<button class="btn sm ghost" data-act="editObj" data-id="${o.id}">עריכה</button>` : ''}</div>
+    ${(o.clarify || (o.followups || []).length || svcs.length) ? `<details><summary>שאלת בירור ותשובות המשך</summary><div class="more">
+      ${o.clarify ? `<div><b>שאלת בירור:</b> ${esc(o.clarify)}</div>` : ''}
+      ${(o.followups || []).map(f => `<div class="fu"><div class="small muted">אם הלקוח: ${esc(f.if)}</div><div>${esc(f.say)}</div></div>`).join('')}
+      ${svcs.length ? `<div><b>שירותים רלוונטיים:</b> ${svcs.map(s => `<button class="linknum" data-act="viewService" data-id="${s.id}">${esc(s.name)}</button>`).join(' · ')}</div>` : ''}
+    </div></details>` : ''}</article>`;
+}
+function objLibraryHTML(c, b, q, inSheet) {
+  const arr = objList(b.id, q);
+  const proposed = Store.all('objections').filter(o => o.bizId === b.id && o.status === 'proposed');
+  return `<input type="search" class="searchbig" placeholder="מה הלקוח אמר? למשל: יקר, שלח לי, בודק עוד" value="${esc(q)}" ${inSheet ? 'data-objq' : 'data-input="oq"'} aria-label="חיפוש התנגדות">
+    <div class="stack" data-objlist>${arr.map(o => objCard(o, inSheet ? null : c)).join('') || `<div class="empty">${q ? 'לא נמצאה תשובה מתאימה. אפשר להציע התנגדות חדשה.' : 'עדיין אין תשובות מאושרות לעסק הזה.'}</div>`}</div>
+    ${inSheet ? '' : `<div class="row"><button class="btn" data-act="proposeObj">הצעת התנגדות מהשטח</button>${c.admin ? `<button class="btn" data-act="newObj">תשובה חדשה</button>` : ''}</div>
+    ${c.admin && proposed.length ? `<div class="sect-h"><h2>הצעות מהשטח שממתינות לאישור (${proposed.length})</h2></div><div class="list">${proposed.map(o => `<div class="item"><div class="body"><div class="name">״${esc(o.says)}״</div><div class="summary">${esc(o.quick || '')}</div><div class="meta">הוצע ע״י ${esc(personName(o.proposedBy))} · ${esc(fmtDate(o.createdAt))}</div></div><button class="btn sm primary" data-act="editObj" data-id="${o.id}">עריכה ופרסום</button></div>`).join('')}</div>` : ''}`}`;
+}
+
+VIEWS.services = c => {
+  const b = activeBiz(); if (!b) return needBiz(c);
+  const canEdit = c.admin || c.role === 'manager';
+  const arr = Store.all('services').filter(s => s.bizId === b.id).sort((a, x) => (x.top - a.top) || (a.order ?? 99) - (x.order ?? 99));
+  const ts = topServices(b.id, thisMonth(b.tz));
+  return `<div class="spread"><span class="muted">${arr.length} פריטים בקטלוג</span>${canEdit ? `<button class="btn primary" data-act="editService">שירות חדש</button>` : ''}</div>
+  ${ts.length ? `<div class="notice"><b>הובילו החודש בעסקאות שנסגרו:</b> ${ts.slice(0, 3).map(x => `${esc(x.s.name)} (${x.n})`).join(' · ')}</div>` : ''}
+  ${arr.length ? `<div class="list">${arr.map((s, i) => `<div class="item clickable" data-act="viewService" data-id="${s.id}"><div class="body"><div class="spread"><span class="name">${esc(s.name)}</span>${s.top ? '<span class="chip amber">שירות מוביל</span>' : ''}</div>${s.forWhom ? `<div class="summary">למי: ${esc(s.forWhom)}</div>` : ''}${s.price ? `<div class="meta">מחיר: ${esc(s.price)}</div>` : ''}</div>${canEdit && s.top ? `<div class="acts"><button class="btn sm ghost iconbtn" data-act="moveSvc" data-id="${s.id}" data-dir="-1" aria-label="הזזה למעלה">${ico('up', 16)}</button><button class="btn sm ghost iconbtn" data-act="moveSvc" data-id="${s.id}" data-dir="1" aria-label="הזזה למטה">${ico('down', 16)}</button></div>` : ''}</div>`).join('')}</div>` : `<div class="empty"><strong>הקטלוג ריק</strong>${canEdit ? 'הוסיפו את השירותים והמוצרים שהעסק מוכר.' : 'מנהל העסק עוד לא הוסיף שירותים.'}</div>`}`;
+};
+
+VIEWS.forms = c => {
+  const b = activeBiz(); if (!b) return needBiz(c);
+  const resps = Store.all('responses').filter(r => r.bizId === b.id && (c.admin || c.role === 'manager' || r.assigneeId === c.personId)).sort((a, x) => (a.status === 'submitted') - (x.status === 'submitted') || (a.due || '').localeCompare(x.due || ''));
+  const st = { todo: ['טרם התחיל', ''], draft: ['במילוי', 'amber'], submitted: ['הוגש', 'green'] };
+  const tpls = Store.all('forms').filter(f => f.bizId === b.id);
+  const canManage = c.admin || c.role === 'manager';
+  return `${canManage ? `<div class="spread"><h2 style="font-size:16px">שאלונים של העסק</h2>${c.admin ? `<button class="btn" data-act="editForm">שאלון חדש</button>` : ''}</div>
+  ${tpls.length ? `<div class="list">${tpls.map(f => `<div class="item"><div class="body"><span class="name">${esc(f.title)}</span><span class="meta">${f.questions.length} שאלות · גרסה ${f.version || 1}</span></div><div class="acts">${c.admin ? `<button class="btn sm ghost" data-act="editForm" data-id="${f.id}">עריכה</button>` : ''}<button class="btn sm" data-act="assignForm" data-id="${f.id}">הקצאה</button></div></div>`).join('')}</div>` : '<div class="empty">אין שאלונים בעסק הזה.</div>'}` : ''}
+  <div class="sect-h"><h2>${canManage ? 'הקצאות ותשובות' : 'השאלונים שלי'}</h2></div>
+  ${resps.length ? `<div class="list">${resps.map(r => `<div class="item clickable" data-act="openResp" data-id="${r.id}"><div class="body"><div class="spread"><span class="name">${esc(r.title)}</span><span class="chip ${st[r.status][1]}">${st[r.status][0]}</span></div><div class="meta"><span>${esc(personName(r.assigneeId))}</span>${r.due ? `<span>למילוי עד ${esc(fmtDate(r.due))}</span>` : ''}${r.submittedAt ? `<span>הוגש ${esc(fmtDate(r.submittedAt))}</span>` : ''}</div></div></div>`).join('')}</div>` : `<div class="empty">${canManage ? 'עדיין לא הוקצו שאלונים.' : 'אין שאלונים שממתינים לכם.'}</div>`}`;
+};
+
+function goalBlock(g) {
+  const b = bizOf(g.bizId) || {}; const k = goalCalc(g);
+  const f = v => g.metric === 'value' ? moneyH(v, b.currency) : `<span class="num">${v}</span>`;
+  return `<div class="stack" style="gap:8px">
+    <div class="goalnums"><div><b>${f(k.target)}</b><span>יעד</span></div><div><b>${f(k.value)}</b><span>ביצוע בפועל</span></div><div><b>${f(k.remaining)}</b><span>יתרה להשלמה</span></div><div><b class="num">${fmtPct(k.pct)}</b><span>השגה</span></div></div>
+    <div class="meter ${k.pct >= 100 ? 'done' : ''}"><i style="width:${Math.min(100, k.pct)}%"></i></div>
+    ${k.ext ? `<div class="small muted">מקור: ${esc(g.extSource || 'חיצוני')} · עודכן ${esc(fmtDT(g.extAt))}</div>` : ''}
+    ${k.missing.length ? `<div class="notice amber">נתון חלקי: ל-${k.missing.length} עסקאות חסר סכום. ${k.missing.map(l => `<button class="linknum" data-act="openLead" data-id="${l.id}">${esc(l.name)}</button>`).join(' · ')}</div>` : ''}
+  </div>`;
+}
+VIEWS.goals = c => {
+  const b = activeBiz(); if (!b) return needBiz(c);
+  let gs = Store.all('goals').filter(g => g.bizId === b.id && !g.archived);
+  if (c.role === 'rep') gs = gs.filter(g => g.scope === 'rep' && g.repId === c.personId);
+  gs.sort((a, x) => x.month.localeCompare(a.month) || (a.scope === 'team' ? -1 : 1));
+  const m = S.filters.gmonth || thisMonth(b.tz);
+  const shown = gs.filter(g => g.month === m);
+  const months = [...new Set([thisMonth(b.tz), ...gs.map(g => g.month)])].sort().reverse();
+  const ts = topServices(b.id, m);
+  return `<div class="spread"><select data-change="gmonth" style="width:auto" aria-label="חודש">${months.map(x => opt(x, monthLabel(x), m)).join('')}</select>${c.admin ? `<button class="btn primary" data-act="editGoal">יעד חדש</button>` : '<span class="chip plain">היעדים נקבעים על ידי רון · לקריאה בלבד</span>'}</div>
+  ${shown.length ? shown.map(g => `<div class="card stack"><div class="spread"><h2>${g.scope === 'team' ? 'יעד הצוות' : 'יעד אישי · ' + esc(personName(g.repId))} <span class="muted small">· ${g.metric === 'value' ? 'שווי עסקאות שנסגרו' : 'מספר עסקאות שנסגרו'}</span></h2>${c.admin ? `<div class="row"><button class="btn sm" data-act="editGoal" data-id="${g.id}">עריכה</button>${g.source === 'external' ? `<button class="btn sm" data-act="extGoal" data-id="${g.id}">עדכון ביצוע</button>` : ''}</div>` : ''}</div>${goalBlock(g)}</div>`).join('') : `<div class="empty"><strong>טרם הוגדר יעד</strong>${c.admin ? 'הגדירו יעד צוות או יעד אישי לחודש הזה.' : ''}</div>`}
+  ${c.role !== 'rep' ? `<div class="card stack"><h2>שירותים שהובילו ב${esc(monthLabel(m))}</h2>${ts.length ? `<ol style="margin:0;padding-inline-start:20px">${ts.map(x => `<li>${esc(x.s.name)} · <span class="num">${x.n}</span> עסקאות</li>`).join('')}</ol>` : '<p class="muted" style="margin:0">אין עסקאות סגורות עם שירות משויך בחודש הזה.</p>'}</div>` : ''}`;
+};
+
+VIEWS.cycles = c => {
+  const b = activeBiz(); if (!b) return needBiz(c);
+  const arr = Store.all('cycles').filter(x => x.bizId === b.id).sort((a, x) => (a.status === 'closed') - (x.status === 'closed') || (x.createdAt || '').localeCompare(a.createdAt || ''));
+  return `<div class="spread"><p class="muted" style="margin:0">כל מחזור נפתח סביב בעיה אחת שנצפתה בשטח.</p>${c.admin ? `<button class="btn primary" data-act="editCycle">פתיחת מחזור שיפור</button>` : ''}</div>
+  ${arr.length ? `<div class="list">${arr.map(x => { const s = implStats(x.id); return `<div class="item clickable" data-act="openCycle" data-id="${x.id}"><div class="body"><div class="spread"><span class="name">${esc(x.title || x.finding)}</span><span class="chip ${x.status === 'closed' ? '' : 'green'}">${x.status === 'closed' ? 'הסתיים' : 'פעיל'}</span></div><div class="summary">${esc(x.change || '')}</div><div class="meta"><span>יישום: ${s.pct === null ? 'אין מספיק נתונים' : fmtPct(s.pct) + ` (${s.n} מקרים)`}</span>${x.reviewDate ? `<span>בדיקה: ${esc(fmtDate(x.reviewDate + 'T12:00'))}</span>` : ''}</div></div></div>`; }).join('')}</div>` : `<div class="empty"><strong>אין מחזורי שיפור</strong>${c.admin ? 'פתחו מחזור סביב בעיה אחת, למשל הצעות שנשלחות בלי מועד חזרה.' : ''}</div>`}`;
+};
+
+VIEWS.cycle = (c, r) => {
+  const x = Store.get('cycles', r.id);
+  if (!x || (!c.admin && x.bizId !== c.bizId)) return `<div class="empty"><strong>המחזור לא זמין</strong></div>`;
+  const b = bizOf(x.bizId) || {}; const canObs = c.admin || c.role === 'manager';
+  const tot = implStats(x.id);
+  const checks = x.checks || [];
+  const myTasks = (x.repTasks || []).filter(t => c.role !== 'rep' || t.repId === c.personId);
+  const notes = c.admin ? Store.all('notes').filter(n => n.cycleId === x.id) : [];
+  const kv = (k, v) => v ? `<dt>${k}</dt><dd>${esc(v)}</dd>` : '';
+  return `<div class="row"><button class="btn sm ghost" data-act="go" data-to="cycles">→ כל המחזורים</button></div>
+  <div class="card stack"><div class="spread"><h1 style="font-size:20px">${esc(x.title || x.finding)}</h1><div class="row"><span class="chip ${x.status === 'closed' ? '' : 'green'}">${x.status === 'closed' ? 'הסתיים' : 'פעיל'}</span>${c.admin ? `<button class="btn sm" data-act="editCycle" data-id="${x.id}">עריכה</button>` : ''}</div></div>
+  <dl class="kv">${kv('הממצא', x.finding)}${kv('ראיה מהשטח', x.evidence)}${kv('השינוי לתרגול', x.change)}${kv('הכלי שנמסר', x.tool)}${kv('אחראי בעסק', x.owner)}${kv('נחשב יישום כש…', x.behavior)}${kv('תוצאה עסקית לבדיקה', x.outcome)}${kv('נקודת מוצא', x.baseline)}${kv('יעד יישום', x.implTarget)}${kv('יעד תוצאה', x.outcomeTarget)}${kv('חלון מדידה', x.window)}${x.reviewDate ? kv('מועד בדיקה', fmtDate(x.reviewDate + 'T12:00')) : ''}</dl></div>
+  <div class="card stack"><div class="spread"><h2>מדידת יישום</h2><span class="stat" style="align-items:flex-end"><b>${tot.pct === null ? '—' : fmtPct(tot.pct)}</b><span>${tot.pct === null ? 'אין מספיק נתונים' : `מתוך ${tot.n} מקרים רלוונטיים`}</span></span></div>
+    <div class="tablewrap"><table><thead><tr><th>בדיקה</th><th>מועד</th><th>יישום</th><th>כן / לא / לא חל / לא ניתן</th><th>החלטה</th><th></th></tr></thead><tbody>
+    ${checks.map(k => { const s = implStats(x.id, k.id); return `<tr><td><b>${esc(k.label)}</b></td><td class="num">${esc(k.date ? fmtDate(k.date + 'T12:00') : '')}</td><td class="num">${s.pct === null ? '<span class="muted">אין מספיק נתונים</span>' : `${fmtPct(s.pct)} <span class="muted small">(n=${s.n})</span>`}</td><td class="num">${s.yes} / ${s.no} / ${s.na} / ${s.unk}</td><td>${k.decision ? esc(k.decision) + (k.task ? `<div class="small muted">משימה: ${esc(k.task)} · ${esc(k.taskOwner || '')} · ${esc(k.taskDue ? fmtDate(k.taskDue + 'T12:00') : '')}</div>` : '') : '<span class="muted">טרם</span>'}</td><td><div class="row">${canObs ? `<button class="btn sm" data-act="addObs" data-id="${x.id}" data-check="${k.id}">תצפית</button>` : ''}${c.admin ? `<button class="btn sm ghost" data-act="checkSummary" data-id="${x.id}" data-check="${k.id}">סיכום</button>` : ''}</div></td></tr>`; }).join('')}
+    </tbody></table></div>${c.admin ? `<button class="btn sm" data-act="addCheck" data-id="${x.id}" style="align-self:flex-start">הוספת בדיקה</button>` : ''}</div>
+  ${canObs ? obsTable(x, c) : ''}
+  <div class="card stack"><div class="spread"><h2>מדידת תוצאה עסקית</h2>${c.admin ? `<button class="btn sm" data-act="editCohort" data-id="${x.id}">קבוצה חדשה</button>` : ''}</div>
+    ${x.outcomeDef ? `<div class="small"><b>מי נכנס לקבוצה:</b> ${esc(x.outcomeDef)}${x.successDef ? ` · <b>הצלחה:</b> ${esc(x.successDef)}` : ''}</div>` : ''}
+    ${(x.cohorts || []).length ? `<div class="tablewrap"><table><thead><tr><th>קבוצה</th><th>מקור</th><th>תקופת כניסה</th><th>הזדמנויות</th><th>הצלחות</th><th>שיעור</th><th></th></tr></thead><tbody>${x.cohorts.map(k => { const st = cohortState(k); return `<tr><td><b>${esc(k.name)}</b></td><td>${esc(k.source || '')}</td><td class="num">${esc(fmtDate(k.entryFrom + 'T12:00'))}–${esc(fmtDate(k.entryTo + 'T12:00'))}</td><td class="num">${k.n ?? ''}</td><td class="num">${k.success ?? ''}</td><td>${st.maturing ? `<span class="chip amber">בהבשלה</span><div class="small muted">עד ${esc(fmtDate(st.end && st.end.toISOString()))}</div>` : (k.n ? `<span class="num">${fmtPct(k.success / k.n * 100)}</span>` : '—')}</td><td>${c.admin ? `<button class="btn sm ghost" data-act="editCohort" data-id="${x.id}" data-k="${k.id}">עריכה</button>` : ''}</td></tr>`; }).join('')}</tbody></table></div>` : '<p class="muted" style="margin:0">עדיין אין קבוצות מדידה.</p>'}</div>
+  <div class="card stack"><div class="spread"><h2>משימות אישיות לנציגים</h2>${c.admin ? `<button class="btn sm" data-act="repTask" data-id="${x.id}">משימה חדשה</button>` : ''}</div>${myTasks.length ? myTasks.map(t => `<div class="spread"><span><b>${esc(personName(t.repId))}:</b> ${esc(t.text)}</span><span class="small muted">${t.due ? 'עד ' + esc(fmtDate(t.due + 'T12:00')) : ''}</span></div>`).join('') : '<p class="muted" style="margin:0">אין משימות.</p>'}</div>
+  ${(x.sharedNotes || []).length ? `<div class="card stack"><h2>הערות הדרכה ששותפו</h2>${x.sharedNotes.map(n => `<div class="notice">${esc(n.text)} <span class="small muted">· ${esc(fmtDate(n.at))}</span></div>`).join('')}</div>` : ''}
+  ${c.admin ? `<div class="card stack"><div class="spread"><h2>הערות הדרכה פרטיות</h2><button class="btn sm" data-act="addNote" data-id="${x.id}">הערה חדשה</button></div><p class="small muted" style="margin:0">גלויות רק לך עד שתבחר לשתף.</p>${notes.map(n => `<div class="spread notice"><span>${esc(n.text)}</span>${n.shared ? '<span class="chip green">שותפה</span>' : `<button class="btn sm" data-act="shareNote" data-id="${n.id}">שיתוף עם העסק</button>`}</div>`).join('') || ''}</div>` : ''}
+  ${x.status === 'closed' ? `<div class="card stack"><h2>סיכום המחזור</h2><dl class="kv">${kv('מה אומץ כנוהל', x.adopted)}${kv('אחראי לביקורת', x.auditor)}${kv('מה נבדוק בהמשך', x.nextCheck)}</dl></div>` : (c.admin ? `<button class="btn" data-act="closeCycle" data-id="${x.id}" style="align-self:flex-start">סיום המחזור</button>` : '')}`;
+};
+function obsTable(x, c) {
+  const obs = Store.all('obs').filter(o => o.cycleId === x.id).sort((a, b) => (b.at || '').localeCompare(a.at || ''));
+  const R = { yes: ['כן', 'green'], no: ['לא', 'red'], na: ['לא חל', ''], unknown: ['לא ניתן לקבוע', ''] };
+  const chk = id => ((x.checks || []).find(k => k.id === id) || {}).label || '';
+  return `<div class="card stack"><h2>תצפיות מהשטח (${obs.length})</h2>${obs.length ? `<div class="tablewrap"><table><thead><tr><th>בדיקה</th><th>נציג</th><th>מקרה</th><th>מה נצפה</th><th>תוצאה</th><th>משוב</th><th>תרגול חוזר</th><th></th></tr></thead><tbody>${obs.map(o => `<tr><td>${esc(chk(o.checkId))}</td><td>${esc(personName(o.repId))}</td><td>${o.leadId && Store.get('leads', o.leadId) ? `<button class="linknum" data-act="openLead" data-id="${o.leadId}">${esc(o.caseId)}</button>` : esc(o.caseId)}</td><td>${esc(o.observed || '')}</td><td><span class="chip ${R[o.result][1]}">${R[o.result][0]}</span></td><td>${esc(o.feedback || '')}</td><td class="num">${esc(o.retrainAt ? fmtDate(o.retrainAt + 'T12:00') : '')}</td><td><button class="btn sm ghost" data-act="addObs" data-id="${x.id}" data-check="${o.checkId}" data-obs="${o.id}">עריכה</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="muted" style="margin:0">עדיין לא תועדו תצפיות.</p>'}</div>`;
+}
+
+VIEWS.feedback = c => {
+  if (!c.personId || c.admin) return '<div class="empty">המסך מיועד לנציגים.</div>';
+  const obs = Store.all('obs').filter(o => o.repId === c.personId && o.feedback).sort((a, b) => (b.at || '').localeCompare(a.at || ''));
+  const cycles = Store.all('cycles').filter(x => x.bizId === c.bizId);
+  const tasks = cycles.flatMap(x => (x.repTasks || []).filter(t => t.repId === c.personId).map(t => ({ ...t, cyc: x })));
+  const shared = cycles.flatMap(x => (x.sharedNotes || []).map(n => ({ ...n, cyc: x })));
+  return `<div class="sect-h"><h2>המשימות שלי</h2></div>${tasks.length ? `<div class="list">${tasks.map(t => `<div class="item"><div class="body"><span class="name">${esc(t.text)}</span><span class="meta">${esc(t.cyc.title || t.cyc.finding)}${t.due ? ' · עד ' + esc(fmtDate(t.due + 'T12:00')) : ''}</span></div></div>`).join('')}</div>` : '<div class="empty">אין משימות פתוחות.</div>'}
+  <div class="sect-h"><h2>משוב מתצפיות</h2></div>${obs.length ? `<div class="list">${obs.map(o => `<div class="item"><div class="body"><span class="name">${esc(o.feedback)}</span><span class="meta">${esc(fmtDate(o.at))}${o.caseId ? ' · מקרה ' + esc(o.caseId) : ''}${o.retrainAt ? ' · תרגול חוזר ' + esc(fmtDate(o.retrainAt + 'T12:00')) : ''}</span></div></div>`).join('')}</div>` : '<div class="empty">עדיין לא שותף איתך משוב.</div>'}
+  ${shared.length ? `<div class="sect-h"><h2>הערות הדרכה</h2></div>${shared.map(n => `<div class="notice">${esc(n.text)}</div>`).join('')}` : ''}`;
+};
+
+VIEWS.team = c => {
+  const b = activeBiz(); if (!b) return needBiz(c);
+  if (c.role === 'rep') return '<div class="empty">אין הרשאה.</div>';
+  const ppl = Store.all('people').filter(p => p.bizId === b.id).sort((a, x) => (x.active !== false) - (a.active !== false) || a.name.localeCompare(x.name, 'he'));
+  const ll = S.lastLogins[b.id] || {};
+  return `<div class="spread"><span class="muted">${ppl.filter(p => p.active !== false).length} אנשי צוות פעילים · קוד העסק: <b class="ltr">${esc(bizCode(b.id) || '—')}</b></span><button class="btn primary" data-act="editPerson">הוספת איש צוות</button></div>
+  ${ppl.length ? `<div class="list">${ppl.map(p => { const code = personCode(p.id); const canCode = c.admin || p.role === 'rep'; return `<div class="item" ${p.active === false ? 'style="opacity:.55"' : ''}><div class="body"><div class="spread"><span class="name">${esc(p.name)}</span><span class="chip ${p.role === 'manager' ? 'blue' : 'plain'}">${esc(roleLabel(p.role))}${p.active === false ? ' · לא פעיל' : ''}</span></div><div class="meta">${p.phone ? ltr(p.phone) : ''}${p.email ? ltr(p.email) : ''}${canCode ? `<span>קוד אישי: <b class="ltr">${esc(code || '—')}</b></span>` : ''}<span>${ll[p.id] ? 'כניסה אחרונה: ' + esc(fmtDT(ll[p.id])) : 'עדיין לא נכנס/ה'}</span></div>${p.skill ? `<div class="summary">רוצה לשפר: ${esc(p.skill)}</div>` : ''}</div><div class="acts">${canCode && code && p.active !== false ? `<button class="btn sm" data-act="copyLogin" data-id="${p.id}">${ico('copy', 15)} פרטי כניסה</button>` : ''}${c.admin ? `<button class="btn sm ghost" data-act="viewAs" data-id="${p.id}">צפייה כ…</button>` : ''}${c.admin || p.role === 'rep' ? `<button class="btn sm ghost" data-act="editPerson" data-id="${p.id}">עריכה</button>` : ''}</div></div>`; }).join('')}</div>` : '<div class="empty"><strong>עדיין אין צוות</strong>הוסיפו את מנהל העסק והנציגים. כל אחד מקבל קוד אישי.</div>'}
+  <div class="notice small">כל איש צוות נכנס עם <b>קוד העסק</b> ו<b>הקוד האישי</b> שלו. "פרטי כניסה" מעתיק הודעה מוכנה לשליחה בוואטסאפ. קוד חדש מנתק מיד את הקוד הקודם.</div>`;
+};
+async function loadLastLogins() {
+  const b = activeBiz(); if (!b || Store.mode !== 'remote' || S._llLoading) return;
+  if (S.lastLogins[b.id] && Date.now() - (S._llAt || 0) < 60000) return;
+  S._llLoading = true;
+  try { const { data } = await sb.rpc('last_logins', { p_biz: b.id }); S.lastLogins[b.id] = data || {}; S._llAt = Date.now(); if (S.route === 'team') render(); } catch { } finally { S._llLoading = false; }
+}
+VIEWS.profile = c => {
+  if (!c.person) return '<div class="empty">לפרופיל אישי יש להיכנס כאיש צוות.</div>';
+  const p = c.person; const svcs = (p.services || []).map(id => Store.get('services', id)?.name).filter(Boolean);
+  return `<div class="card stack"><div class="spread"><h2>${esc(p.name)}</h2><button class="btn primary" data-act="editProfile">עדכון פרופיל</button></div>
+  <dl class="kv"><dt>תפקיד</dt><dd>${esc(roleLabel(p.role))}</dd><dt>טלפון</dt><dd>${ltr(p.phone) || '—'}</dd><dt>מייל</dt><dd>${ltr(p.email) || '—'}</dd><dt>שירותים</dt><dd>${esc(svcs.join(', ') || '—')}</dd><dt>ניסיון מקצועי</dt><dd>${esc(p.experience || '—')}</dd><dt>מיומנות לשיפור</dt><dd>${esc(p.skill || '—')}</dd></dl></div>`;
+};
+
+VIEWS.biz = c => {
+  const b = activeBiz(); if (!b) return needBiz(c);
+  const st = BIZ_STATUS[b.status] || BIZ_STATUS.setup;
+  const canEdit = c.admin || c.role === 'manager';
+  const mats = b.materials || [];
+  const MS = { requested: ['התבקש', 'amber'], received: ['התקבל', 'green'], na: ['לא רלוונטי', ''] };
+  return `<div class="card stack"><div class="spread"><h2>${esc(b.name)} <span class="chip ${st[1]}">${st[0]}</span></h2>${c.admin ? `<button class="btn" data-act="editBiz" data-id="${b.id}">עריכת פרטי העסק</button>` : ''}</div>
+  <dl class="kv">${c.admin || c.role === 'manager' ? `<dt>קוד עסק</dt><dd><b class="ltr">${esc(bizCode(b.id) || '—')}</b></dd>` : ''}<dt>איש קשר</dt><dd>${esc(b.contact || '')} ${ltr(b.contactPhone)} ${ltr(b.contactEmail)}</dd><dt>תחום פעילות</dt><dd>${esc(b.industry || '—')}</dd><dt>מה מוכרים</dt><dd>${esc(b.sells || '—')}</dd><dt>למי מוכרים</dt><dd>${esc(b.sellsTo || '—')}</dd><dt>מקורות פנייה</dt><dd>${esc((b.sources || DEFAULT_SOURCES).join(', '))}</dd><dt>משך מכירה טיפוסי</dt><dd>${esc(b.cycleLength || '—')}</dd><dt>שלבי מכירה</dt><dd>${esc(stagesOf(b).map(s => s.label).join(' ← '))}</dd><dt>הקושי שהבעלים מזהה</dt><dd>${esc(b.pain || '—')}</dd><dt>אזור זמן ומטבע</dt><dd>${esc(b.tz || 'Asia/Jerusalem')} · ${esc(b.currency || 'ILS')}</dd><dt>מדידה כספית</dt><dd>${measuresValue(b.id) ? 'כן — סכום עסקה נדרש בסגירה' : 'לא'}</dd></dl>
+  ${(b.statusHistory || []).length ? `<details><summary class="small">היסטוריית סטטוס</summary><div class="small muted">${b.statusHistory.map(h => `${esc(fmtDate(h.at))}: ${esc((BIZ_STATUS[h.status] || [h.status])[0])}`).join(' · ')}</div></details>` : ''}</div>
+  <div class="card stack"><div class="spread"><h2>חומרי אבחון</h2>${c.admin ? `<button class="btn sm" data-act="editMat">בקשת חומר</button>` : ''}</div>
+  ${mats.length ? `<div class="list">${mats.map(m => `<div class="item"><div class="body"><div class="spread"><span class="name">${esc(m.title)}</span><span class="chip ${MS[m.status][1]}">${MS[m.status][0]}</span></div><div class="meta">${m.owner ? `<span>אחראי: ${esc(m.owner)}</span>` : ''}${m.due ? `<span>עד ${esc(fmtDate(m.due + 'T12:00'))}</span>` : ''}</div>${(m.files || []).length ? filesList(m.files) : ''}</div>${canEdit ? `<button class="btn sm" data-act="editMat" data-id="${m.id}">${c.admin ? 'עדכון' : 'צירוף חומר'}</button>` : ''}</div>`).join('')}</div>` : '<p class="muted" style="margin:0">לא התבקשו חומרים.</p>'}</div>
+  ${c.admin ? `<div class="card stack"><div class="spread"><h2>שלבי מכירה וסיבות אובדן</h2><button class="btn sm" data-act="editStages" data-id="${b.id}">התאמה</button></div><p class="small muted" style="margin:0">${esc(stagesOf(b).map(s => s.label + ' (' + ({ open: 'פתוחה', won: 'נסגרה', lost: 'אבדה' })[s.kind] + ')').join(' · '))}</p><p class="small muted" style="margin:0">סיבות אובדן: ${esc((b.lossReasons || DEFAULT_LOSS).join(' · '))}</p></div>` : ''}`;
+};
+
+VIEWS.templates = c => {
+  if (!c.admin) return '';
+  const forms = Store.all('forms').filter(f => f.bizId === 'global');
+  const objs = Store.all('objections').filter(o => o.bizId === 'global');
+  return `<p class="muted" style="margin:0">התבניות האלה מועתקות לכל עסק חדש שנפתח. שינוי כאן לא משנה עסקים קיימים.</p>
+  <div class="sect-h"><h2>שאלונים</h2><button class="btn sm" data-act="editForm" data-global="1">שאלון חדש</button></div>
+  <div class="list">${forms.map(f => `<div class="item"><div class="body"><span class="name">${esc(f.title)}</span><span class="meta">${f.questions.length} שאלות</span></div><button class="btn sm ghost" data-act="editForm" data-id="${f.id}">עריכה</button></div>`).join('') || '<div class="item muted">אין</div>'}</div>
+  <div class="sect-h"><h2>התנגדויות ותשובות</h2><button class="btn sm" data-act="newObj" data-global="1">תשובה חדשה</button></div>
+  <div class="stack">${objs.map(o => objCard(o, c)).join('') || '<div class="empty">אין</div>'}</div>
+  <div class="sect-h"><h2>חומרי אבחון לפתיחת עסק</h2></div><p class="small muted" style="margin:0">${esc(DEFAULT_MATERIALS.join(' · '))}</p>`;
+};
+
+VIEWS.more = c => {
+  const items = navFor(c).side.filter(([k]) => k !== 'sec' && !navFor(c).tabs.some(t => t[0] === k));
+  return `<div class="list">${items.map(([k, l]) => `<a class="item clickable" href="#${k}" style="text-decoration:none"><div class="body"><span class="name">${esc(l)}</span></div><span class="muted">‹</span></a>`).join('')}</div>
+  ${Store.mode === 'remote' && !c.viewing ? `<button class="btn" data-logout>יציאה מהמערכת</button>` : ''}<p class="small muted">Louder Growth System · ${c.admin ? esc(ADMIN_NAME) : c.person ? esc(c.person.name) : ''}</p>`;
+};
+
+/* ================= actions (all edits happen in sheets) ================= */
+const ACTIONS = {};
+const INPUTS = {};
+const DEFAULT_MATERIALS = ['דוח פניות אחרונות', 'דוגמאות לשיחות או להתכתבויות עם לקוחות', 'הצעת מחיר אמיתית שנשלחה ללקוח'];
+const actorId = () => ctx().personId || 'admin';
+let fqTimer;
+INPUTS.fq = el => { S.filters.q = el.value; clearTimeout(fqTimer); fqTimer = setTimeout(render, 200); };
+INPUTS.oq = el => { S.filters.oq = el.value; clearTimeout(fqTimer); fqTimer = setTimeout(render, 120); };
+['owner', 'stage', 'service', 'source', 'when'].forEach(k => INPUTS['f' + k] = el => { S.filters[k] = el.value; render(); });
+INPUTS.gmonth = el => { S.filters.gmonth = el.value; render(); };
+ACTIONS.clearFilters = () => { S.filters = {}; render(); };
+ACTIONS.go = d => go(d.to);
+ACTIONS.back = () => { if (history.length > 1) history.back(); else go('leads'); };
+ACTIONS.openLead = d => { S.sheets.slice().reverse().forEach(s => s.close()); go('lead-' + d.id); };
+ACTIONS.enterBiz = d => { S.bizId = d.id; try { localStorage.setItem('lgs-biz', d.id); } catch { } S.filters = {}; go('dash'); };
+ACTIONS.overdueOf = d => { if (ctx().admin) S.bizId = d.id; S.filters = { when: 'overdue' }; go('leads'); };
+ACTIONS.overdueRep = d => { S.filters = { when: 'overdue', owner: d.id }; go('leads'); };
+ACTIONS.openCycle = d => go('cycle-' + d.id);
+ACTIONS.viewAs = d => { S.viewAs = d.id; S.filters = {}; location.hash = ''; render(); window.scrollTo(0, 0); };
+ACTIONS.copyObj = (d, el) => { const o = Store.get('objections', d.id); if (o) copyText(o.quick, el); };
+
+/* ---------- business codes, login details, export ---------- */
+async function putWithCode(col, id, extra) {
+  for (let i = 0; i < 5; i++) {
+    try { await Store.put(col, id, { ...extra, code: newCode() }); return; }
+    catch (e) { if (e.code !== 'conflict') throw e; }
+  }
+  throw { code: 'conflict' };
+}
+ACTIONS.jumpBiz = () => {
+  const v = ($('#jumpCode').value || '').trim().toUpperCase(); if (!v) return;
+  const hit = Store.all('biz_codes').find(x => (x.code || '').toUpperCase() === v);
+  if (!hit || !bizOf(hit.id)) { toast('לא נמצא עסק עם הקוד הזה'); return; }
+  S.bizId = hit.id; try { localStorage.setItem('lgs-biz', hit.id); } catch { } S.filters = {}; go('dash');
+};
+ACTIONS.copyLogin = (d, el) => {
+  const p = Store.get('people', d.id); const url = location.origin + location.pathname;
+  const msg = `שלום ${p.name}, זו הכניסה שלך ל-Louder Growth System:\n${url}\n\nקוד עסק: ${bizCode(p.bizId)}\nקוד אישי: ${personCode(p.id)}\n\nמומלץ לפתוח את הקישור בטלפון ולהוסיף אותו למסך הבית. הקוד אישי — לא להעביר לאחרים.`;
+  copyText(msg, el);
+};
+ACTIONS.exportLeads = () => {
+  const b = activeBiz(); if (!b) return;
+  const rows = visibleLeads().sort((a, x) => (a.createdAt || '').localeCompare(x.createdAt || ''));
+  const H = ['שם', 'טלפון', 'מייל', 'סטטוס', 'שירות', 'מקור', 'אחראי', 'סיכום אחרון', 'פעולה הבאה', 'מועד הפעולה', 'סכום פוטנציאלי', 'סכום עסקה', 'תאריך סגירה', 'סיבת אובדן', 'נכנסה'];
+  const q = v => { const t = String(v ?? ''); return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+  const lines = [H, ...rows.map(l => [l.name, l.phone, l.email, stageOf(l).label, (Store.get('services', l.serviceId) || {}).name, l.source, personName(l.ownerId), l.lastSummary, isOpen(l) ? l.nextAction : '', isOpen(l) ? fmtDT(l.nextAt) : '', l.potential, l.dealAmount, fmtDate(l.closedAt), [l.lostReason, l.lostNote].filter(Boolean).join(' · '), fmtDT(l.createdAt)])].map(r => r.map(q).join(','));
+  const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `פניות-${b.name}-${dateInput(nowISO())}.csv`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  toast(`יוצאו ${rows.length} פניות`);
+};
+
+/* ---------- business ---------- */
+async function copyTemplatesTo(bizId) {
+  for (const f of Store.all('forms').filter(f => f.bizId === 'global')) { const id = uid(); await Store.put('forms', id, { ...clone(f), id, bizId, version: 1, fromTemplate: f.id, updatedAt: nowISO() }); }
+  for (const o of Store.all('objections').filter(o => o.bizId === 'global' && o.status === 'published')) { const id = uid(); await Store.put('objections', id, { ...clone(o), id, bizId, serviceIds: [], fromTemplate: o.id }); }
+}
+function bizForm(b = {}) {
+  const full = !!b.id;
+  return `${fld('שם העסק', inp('name', b.name), { req: 1 })}${fld('איש קשר', inp('contact', b.contact), { req: 1 })}
+  <div class="grid2">${fld('טלפון איש קשר', inp('contactPhone', b.contactPhone, 'tel'))}${fld('מייל איש קשר', inp('contactEmail', b.contactEmail, 'email'))}</div>
+  <details ${full ? 'open' : ''}><summary class="small" style="cursor:pointer;min-height:36px">פרטים נוספים (אפשר להשלים בהמשך)</summary><div class="stack" style="margin-top:10px">
+  ${full ? fld('סטטוס ליווי', `<select name="status">${Object.entries(BIZ_STATUS).map(([k, v]) => opt(k, v[0], b.status)).join('')}</select>`) : ''}
+  ${fld('תחום פעילות', inp('industry', b.industry))}${fld('מה מוכרים', area('sells', b.sells))}${fld('למי מוכרים', area('sellsTo', b.sellsTo))}
+  ${fld('מקורות פנייה', area('sources', (b.sources || DEFAULT_SOURCES).join('\n')), { hint: 'מקור אחד בכל שורה' })}
+  <div class="grid2">${fld('משך מכירה טיפוסי', inp('cycleLength', b.cycleLength, 'text', 'placeholder="למשל: שבועיים"'))}${fld('מטבע', `<select name="currency">${[['ILS', '₪ שקל'], ['USD', '$ דולר'], ['EUR', '€ אירו']].map(([v, l]) => opt(v, l, b.currency || 'ILS')).join('')}</select>`)}</div>
+  ${fld('הקושי שהבעלים מזהה', area('pain', b.pain))}
+  ${fld('אזור זמן', `<select name="tz">${['Asia/Jerusalem', 'Europe/London', 'Europe/Berlin', 'America/New_York', 'America/Los_Angeles'].map(t => opt(t, t, b.tz || 'Asia/Jerusalem')).join('')}</select>`)}
+  <label class="checkline"><input type="checkbox" name="measureValue" ${b.measureValue ? 'checked' : ''}> העסק מודד יעד כספי (סכום עסקה נדרש בסגירה)</label>
+  </div></details><div class="err" data-err></div>`;
+}
+function readBiz(el) {
+  return { name: fv(el, 'name'), contact: fv(el, 'contact'), contactPhone: fv(el, 'contactPhone'), contactEmail: fv(el, 'contactEmail'), industry: fv(el, 'industry'), sells: fv(el, 'sells'), sellsTo: fv(el, 'sellsTo'), sources: (fv(el, 'sources') || '').split('\n').map(s => s.trim()).filter(Boolean), cycleLength: fv(el, 'cycleLength'), currency: fv(el, 'currency'), pain: fv(el, 'pain'), tz: fv(el, 'tz'), measureValue: fv(el, 'measureValue') };
+}
+ACTIONS.newBiz = () => {
+  const s = openSheet({
+    title: 'פתיחת עסק', body: bizForm(), foot: `<button class="btn primary" data-save>פתיחת עסק</button>`, onMount: el => {
+      const btn = el.querySelector('[data-save]');
+      btn.onclick = guard(btn, async () => {
+        const v = readBiz(el); if (!v.name || !v.contact) { el.querySelector('[data-err]').textContent = 'נדרשים שם עסק ואיש קשר.'; return; }
+        const id = uid();
+        try {
+          await Store.put('biz', id, { ...v, status: 'setup', statusHistory: [{ status: 'setup', at: nowISO() }], stages: clone(DEFAULT_STAGES), lossReasons: DEFAULT_LOSS.slice(), materials: DEFAULT_MATERIALS.map(t => ({ id: uid(), title: t, owner: v.contact, due: '', status: 'requested', files: [] })), createdAt: nowISO() });
+          await putWithCode('biz_codes', id, {});
+          await copyTemplatesTo(id);
+          S.bizId = id; s.close(); toast('העסק נפתח'); go('biz');
+        } catch (e) { el.querySelector('[data-err]').textContent = errText(e); }
+      });
+    }
+  });
+};
+ACTIONS.editBiz = d => {
+  const b = bizOf(d.id); if (!b) return;
+  const s = openSheet({
+    title: 'עריכת פרטי העסק', body: bizForm(b), foot: `<button class="btn primary" data-save>שמירה</button>`, onMount: el => {
+      const btn = el.querySelector('[data-save]');
+      btn.onclick = guard(btn, async () => {
+        const v = readBiz(el); if (!v.name || !v.contact) { el.querySelector('[data-err]').textContent = 'נדרשים שם עסק ואיש קשר.'; return; }
+        const cur = bizOf(b.id); const status = fv(el, 'status');
+        const hist = (cur.statusHistory || []).slice(); if (status !== cur.status) hist.push({ status, at: nowISO() });
+        try { await Store.put('biz', b.id, { ...cur, ...v, status, statusHistory: hist }); s.close(); toast('נשמר'); }
+        catch (e) { el.querySelector('[data-err]').textContent = errText(e); }
+      });
+    }
+  });
+};
+ACTIONS.editStages = d => {
+  const b = bizOf(d.id); let stages = clone(stagesOf(b));
+  const draw = () => stages.map((st, i) => `<div class="row" data-i="${i}"><input type="text" value="${esc(st.label)}" data-lbl style="flex:1;min-width:140px" aria-label="שם השלב"><select data-kind style="width:auto">${[['open', 'פנייה פתוחה'], ['won', 'עסקה שנסגרה'], ['lost', 'הזדמנות שאבדה']].map(([k, l]) => opt(k, l, st.kind)).join('')}</select><label class="checkline small"><input type="checkbox" data-offer ${st.offer ? 'checked' : ''}> הצעה</label>${DEFAULT_STAGES.some(x => x.key === st.key) ? '' : `<button class="btn sm ghost danger" data-rm="${i}">הסרה</button>`}</div>`).join('');
+  const s = openSheet({
+    title: 'שלבי מכירה וסיבות אובדן', wide: true,
+    body: `<p class="small muted" style="margin:0">אפשר לשנות שמות ולהוסיף שלבי ביניים. לכל שלב משמעות קבועה לחישובים. "הצעה" מסמן את השלב שבו נשמר תאריך ההצעה הראשונה.</p><div class="stack" data-stages>${draw()}</div><button class="btn sm" data-add style="align-self:flex-start">הוספת שלב ביניים</button>${fld('סיבות אובדן', area('loss', (b.lossReasons || DEFAULT_LOSS).join('\n')), { hint: 'סיבה אחת בכל שורה' })}<div class="err" data-err></div>`,
+    foot: `<button class="btn primary" data-save>שמירה</button>`, onMount: el => {
+      const sync = () => $$('[data-i]', el).forEach(r => { const st = stages[r.dataset.i]; st.label = r.querySelector('[data-lbl]').value.trim(); st.kind = r.querySelector('[data-kind]').value; st.offer = r.querySelector('[data-offer]').checked; });
+      el.querySelector('[data-add]').onclick = () => { sync(); const wonIdx = stages.findIndex(x => x.kind !== 'open'); stages.splice(wonIdx < 0 ? stages.length : wonIdx, 0, { key: 's' + uid(), label: 'שלב חדש', kind: 'open' }); el.querySelector('[data-stages]').innerHTML = draw(); };
+      el.querySelector('[data-stages]').onclick = e => { const r = e.target.closest('[data-rm]'); if (!r) return; sync(); const st = stages[r.dataset.rm]; if (Store.all('leads').some(l => l.bizId === b.id && l.stage === st.key)) { el.querySelector('[data-err]').textContent = 'יש פניות בשלב הזה. העבירו אותן לפני ההסרה.'; return; } stages.splice(+r.dataset.rm, 1); el.querySelector('[data-stages]').innerHTML = draw(); };
+      const btn = el.querySelector('[data-save]');
+      btn.onclick = guard(btn, async () => {
+        sync(); if (stages.some(x => !x.label)) { el.querySelector('[data-err]').textContent = 'לכל שלב צריך שם.'; return; }
+        if (!stages.some(x => x.kind === 'won') || !stages.some(x => x.kind === 'lost') || !stages.some(x => x.kind === 'open')) { el.querySelector('[data-err]').textContent = 'צריך לפחות שלב פתוח אחד, שלב "נסגרה" ושלב "אבדה".'; return; }
+        try { await Store.put('biz', b.id, { ...bizOf(b.id), stages, lossReasons: fv(el, 'loss').split('\n').map(x => x.trim()).filter(Boolean) }); s.close(); toast('נשמר'); }
+        catch (e) { el.querySelector('[data-err]').textContent = errText(e); }
+      });
+    }
+  });
+};
+ACTIONS.editMat = d => {
+  const b = activeBiz(); const c = ctx(); const m = d.id ? (b.materials || []).find(x => x.id === d.id) : { id: uid(), title: '', owner: b.contact || '', due: '', status: 'requested', files: [] };
+  let files = clone(m.files || []);
+  const s = openSheet({
+    title: d.id ? m.title || 'חומר אבחון' : 'בקשת חומר אבחון',
+    body: `${c.admin ? fld('מה מבקשים', inp('title', m.title), { req: 1 }) + `<div class="grid2">${fld('אחראי', inp('owner', m.owner))}${fld('מועד', inp('due', m.due, 'date'))}</div>` : `<p style="margin:0">${esc(m.title)}</p>`}
+    ${fld('סטטוס', `<select name="status">${[['requested', 'התבקש'], ['received', 'התקבל'], ['na', 'לא רלוונטי']].map(([k, l]) => opt(k, l, m.status)).join('')}</select>`)}
+    <div class="field"><span class="lbl">קבצים וקישורים</span><div data-files>${filesList(files, true)}</div>${uploaderHTML()}</div><div class="err" data-err></div>`,
+    foot: `<button class="btn primary" data-save>שמירה</button>`, onMount: el => {
+      const redraw = () => el.querySelector('[data-files]').innerHTML = filesList(files, true);
+      el.querySelector('[data-files]').onclick = e => { const r = e.target.closest('[data-rmfile]'); if (r) { files.splice(+r.dataset.rmfile, 1); redraw(); } };
+      bindUploader(el, f => { files.push(f); redraw(); if (fv(el, 'status') === 'requested') el.querySelector('[name=status]').value = 'received'; }, { biz: b.id, kind: 'mat', rec: b.id });
+      const btn = el.querySelector('[data-save]');
+      btn.onclick = guard(btn, async () => {
+        const nm = { ...m, status: fv(el, 'status'), files };
+        if (c.admin) { nm.title = fv(el, 'title'); nm.owner = fv(el, 'owner'); nm.due = fv(el, 'due'); if (!nm.title) { el.querySelector('[data-err]').textContent = 'כתבו מה מבקשים.'; return; } }
+        const cur = bizOf(b.id); const mats = (cur.materials || []).slice(); const i = mats.findIndex(x => x.id === m.id); if (i >= 0) mats[i] = nm; else mats.push(nm);
+        try { await Store.put('biz', b.id, { ...cur, materials: mats }); s.close(); toast('נשמר'); } catch (e) { el.querySelector('[data-err]').textContent = errText(e); }
+      });
+    }
+  });
+};
+
+/* ---------- uploader ---------- */
+function uploaderHTML() {
+  return `<div class="upl"><div class="row"><label class="btn sm" style="cursor:pointer">בחירת קובץ<input type="file" data-file accept="${FILE_ACCEPT}" class="hidden"></label><button type="button" class="btn sm ghost" data-linkbtn>הוספת קישור</button></div>
+  <div class="small muted">PDF, Word, Excel, תמונה, הקלטת שיחה או וידאו · עד 50MB. אפשר גם קישור.</div>
+  <div class="row hidden" data-linkrow><input type="text" data-link placeholder="https://" style="direction:ltr;flex:1;min-width:160px" aria-label="קישור"><input type="text" data-linkname placeholder="שם הקובץ" style="flex:1;min-width:120px" aria-label="שם"><button type="button" class="btn sm" data-linkadd>הוספה</button></div>
+  <div data-ustate class="small" role="status"></div></div>`;
+}
+function bindUploader(el, onDone, where) {
+  const st = el.querySelector('[data-ustate]'); const input = el.querySelector('[data-file]'); let last = null;
+  const run = async f => {
+    last = f; const bad = Files.validate(f);
+    if (bad) { st.innerHTML = `<span class="err">${esc(bad)}</span>`; return; }
+    st.innerHTML = `<span class="muted">מעלה את ${esc(f.name)}…</span> <span class="meter" style="display:inline-block;width:120px;vertical-align:middle"><i style="width:60%"></i></span>`;
+    try { const r = await Files.upload(f, where); onDone({ ...r, by: actorId(), at: nowISO() }); st.innerHTML = `<span style="color:var(--green)">✓ ${esc(f.name)} הועלה</span>`; input.value = ''; }
+    catch (e) { st.innerHTML = `<span class="err">${esc(Files.errText(e))}</span> <button type="button" class="btn sm" data-retry>ניסיון חוזר</button>`; st.querySelector('[data-retry]').onclick = () => last && run(last); }
+  };
+  input.onchange = () => input.files[0] && run(input.files[0]);
+  el.querySelector('[data-linkbtn]').onclick = () => el.querySelector('[data-linkrow]').classList.toggle('hidden');
+  el.querySelector('[data-linkadd]').onclick = () => {
+    const link = el.querySelector('[data-link]').value.trim(); const name = el.querySelector('[data-linkname]').value.trim();
+    if (!/^https:\/\/\S+$/.test(link)) { st.innerHTML = '<span class="err">הקישור צריך להתחיל ב-https://</span>'; return; }
+    onDone({ link, name: name || link, by: actorId(), at: nowISO() }); el.querySelector('[data-link]').value = ''; el.querySelector('[data-linkname]').value = ''; st.innerHTML = '<span style="color:var(--green)">✓ הקישור נוסף</span>';
+  };
+}
+
+/* ---------- leads ---------- */
+function leadFields(l, c, b) {
+  const svcs = Store.all('services').filter(s => s.bizId === b.id);
+  const ppl = bizPeople(b.id);
+  return `${fld('שם', inp('name', l.name, 'text', 'autocomplete="off"'), { req: 1 })}
+  <div class="grid2">${fld('טלפון', inp('phone', l.phone, 'tel', 'inputmode="tel"'))}${fld('מייל', inp('email', l.email, 'email'))}</div>
+  <span class="hint small muted" style="margin-top:-8px">נדרשת לפחות דרך קשר אחת.</span>
+  ${c.role !== 'rep' ? fld('נציג מטפל', `<select name="ownerId">${ppl.map(p => opt(p.id, p.name + (p.role === 'manager' ? ' (מנהל)' : ''), l.ownerId)).join('')}</select>`, { req: 1, hint: ppl.length ? '' : 'קודם הוסיפו איש צוות במסך הצוות.' }) : ''}
+  <div class="grid2">${fld('מקור פנייה', `<select name="source"><option value="">—</option>${(b.sources || DEFAULT_SOURCES).map(s => opt(s, s, l.source)).join('')}</select>`)}${fld('שירות מבוקש', `<select name="serviceId"><option value="">—</option>${svcs.map(s => opt(s.id, s.name, l.serviceId)).join('')}</select>`)}</div>
+  ${fld('סכום פוטנציאלי', inp('potential', l.potential || '', 'number', 'min="0" inputmode="numeric"'))}
+  ${fld('הערות', area('notes', l.notes))}`;
+}
+function readLead(el) { return { name: fv(el, 'name'), phone: fv(el, 'phone'), email: (fv(el, 'email') || '').toLowerCase(), ownerId: fv(el, 'ownerId'), source: fv(el, 'source'), serviceId: fv(el, 'serviceId'), potential: Number(fv(el, 'potential')) || null, notes: fv(el, 'notes') }; }
+ACTIONS.newLead = () => {
+  const c = ctx(); const b = activeBiz(); if (!b) return;
+  const s = openSheet({
+    title: 'פנייה חדשה', body: leadFields({ ownerId: c.role === 'rep' || c.role === 'manager' ? c.personId : '' }, c, b) + '<div data-dupe></div><div class="err" data-err></div>',
+    foot: `<button class="btn primary" data-save>פתיחת פנייה</button>`, onMount: el => {
+      const btn = el.querySelector('[data-save]'); let forceNew = false;
+      const create = async v => {
+        const id = uid(); const t = nowISO(); const end = new Date(); end.setHours(23, 59, 0, 0);
+        const owner = c.role === 'rep' ? c.personId : (v.ownerId || c.personId);
+        await Store.put('leads', id, { ...v, ownerId: owner, bizId: b.id, stage: stagesOf(b)[0].key, nextAction: 'מענה ראשוני', nextAt: end.toISOString(), createdAt: t, updatedAt: t, updatedBy: actorId(), rev: 1, files: [], history: [{ t, by: actorId(), type: 'create' }] });
+        s.close(); toast('הפנייה נפתחה · משימת מענה ראשוני נוספה להיום'); go('lead-' + id);
+      };
+      btn.onclick = guard(btn, async () => {
+        const v = readLead(el); const err = el.querySelector('[data-err]'); err.textContent = '';
+        if (!v.name) { err.textContent = 'נדרש שם.'; return; }
+        if (!v.phone && !v.email) { err.textContent = 'נדרשת דרך קשר אחת לפחות: טלפון או מייל.'; return; }
+        if (c.admin && !v.ownerId) { err.textContent = 'בחרו נציג מטפל.'; return; }
+        let dupes = Store.all('leads').filter(l => l.bizId === b.id && ((v.phone && normPhone(l.phone) === normPhone(v.phone)) || (v.email && (l.email || '').toLowerCase() === v.email)));
+        if (Store.mode === 'remote' && !forceNew) { try { const { data } = await sb.rpc('find_dupes', { p_biz: b.id, p_phone: v.phone || '', p_email: v.email || '' }); if (Array.isArray(data)) dupes = data.map(x => ({ ...(Store.get('leads', x.id) || { ...x, bizId: b.id }), match: x.match })); } catch { } }
+        if (dupes.length && !forceNew) {
+          el.querySelector('[data-dupe]').innerHTML = `<div class="notice amber stack" style="gap:8px"><b>כבר קיימת פנייה עם אותו ${v.phone && dupes.some(l => l.match === 'phone' || (l.phone && normPhone(l.phone) === normPhone(v.phone))) ? 'טלפון' : 'מייל'}:</b>${dupes.map(l => `<div class="spread"><span>${esc(l.name)} · ${esc(stageOf(l).label)} · ${esc(personName(l.ownerId))}</span>${canSeeLead(l) ? `<button class="btn sm" data-open="${l.id}">פתיחת הרשומה הקיימת</button>` : '<span class="small">באחריות נציג אחר</span>'}</div>`).join('')}<button class="btn sm" data-forcenew>יצירת הזדמנות נוספת לאותו לקוח</button></div>`;
+          el.querySelector('[data-dupe]').onclick = async e => { const o = e.target.closest('[data-open]'); if (o) { s.close(); go('lead-' + o.dataset.open); } if (e.target.closest('[data-forcenew]')) { forceNew = true; btn.click(); } };
+          return;
+        }
+        try { await create(v); } catch (e) { err.textContent = errText(e); }
+      });
+    }
+  });
+};
+ACTIONS.editLead = d => {
+  const c = ctx(); const l = Store.get('leads', d.id); const b = bizOf(l.bizId);
+  const s = openSheet({
+    title: 'עריכת פרטי פנייה', body: leadFields(l, c, b) + '<div class="err" data-err></div>', foot: `<button class="btn primary" data-save>שמירה</button>`, onMount: el => {
+      const btn = el.querySelector('[data-save]');
+      btn.onclick = guard(btn, async () => {
+        const v = readLead(el); const err = el.querySelector('[data-err]');
+        if (!v.name || (!v.phone && !v.email)) { err.textContent = 'נדרשים שם ודרך קשר אחת.'; return; }
+        const cur = Store.get('leads', l.id); const t = nowISO(); const hist = (cur.history || []).slice();
+        if (c.role !== 'rep' && v.ownerId && v.ownerId !== cur.ownerId) hist.push({ t, by: actorId(), type: 'reassign', from: cur.ownerId, to: v.ownerId }); else v.ownerId = cur.ownerId;
+        hist.push({ t, by: actorId(), type: 'edit' });
+        try { await Store.put('leads', l.id, { ...cur, ...v, history: hist, updatedAt: t, updatedBy: actorId(), rev: (cur.rev || 0) + 1 }); s.close(); toast('נשמר'); } catch (e) { err.textContent = errText(e); }
+      });
+    }
+  });
+};
+function quickTimes() {
+  const n = new Date(); const at = (d, h, m = 0) => { const x = new Date(d); x.setHours(h, m, 0, 0); return x; };
+  const today = n.getHours() < 17 ? at(n, 18) : new Date(n.getTime() + 3600e3);
+  return [['היום', today], ['מחר', at(addDays(n, 1), 10)], ['בעוד יומיים', at(addDays(n, 2), 10)], ['שבוע הבא', at(addDays(n, 7), 10)]];
+}
+function saveDraft(id, dr) { S.drafts[id] = dr; try { sessionStorage.setItem('lgs-drafts', JSON.stringify(S.drafts)); } catch { } }
+ACTIONS.callUpdate = (d) => openCallUpdate(d.id, d.queue);
+function openCallUpdate(id, queueName) {
+  const l = Store.get('leads', id); if (!l || !canSeeLead(l)) return;
+  const b = bizOf(l.bizId); const stages = stagesOf(b); const c = ctx();
+  const dr = S.drafts[id] || { stage: l.stage, note: '', next: isOpen(l) ? (l.nextAction === 'מענה ראשוני' ? '' : l.nextAction || '') : '', nextAt: '', amount: l.dealAmount || '', reason: '', reasonNote: '' };
+  dr.baseRev = dr.baseRev ?? (l.rev || 0); saveDraft(id, dr);
+  const queue = queueName && S.queue ? S.queue.slice() : null;
+  const nextId = queue ? queue[queue.indexOf(id) + 1] || null : null;
+  const kindOf = k => (stages.find(s => s.key === k) || {}).kind;
+  const body = () => `
+    <div class="notice"><div class="small muted">בפעם הקודמת</div>${l.lastSummary ? esc(l.lastSummary) : 'אין סיכום קודם.'}${isOpen(l) && l.nextAction ? `<div class="small" style="margin-top:4px">תוכנן: ${esc(l.nextAction)}${l.nextAt ? ' · ' + esc(fmtWhen(l.nextAt)) : ''}</div>` : ''}</div>
+    <div class="field"><span class="lbl">סטטוס</span><div class="seg" data-stage>${stages.map(s => `<button type="button" data-k="${s.key}" class="${dr.stage === s.key ? 'on' : ''}">${esc(s.label)}</button>`).join('')}</div></div>
+    ${fld('מה קרה בשיחה', `<textarea name="note" rows="3" placeholder="סיכום קצר">${esc(dr.note)}</textarea>`)}
+    <div class="row" style="margin-top:-6px"><button type="button" class="btn sm" data-objs>${ico('obj', 16)} התנגדויות ותשובות</button></div>
+    <div data-open-only class="${kindOf(dr.stage) === 'open' ? 'stack' : 'hidden'}" style="gap:10px">
+      ${fld('הפעולה הבאה', inp('next', dr.next, 'text', 'placeholder="למשל: שיחת המשך על ההצעה" list="nextSugg"') + `<datalist id="nextSugg"><option value="שיחת המשך"><option value="שליחת הצעת מחיר"><option value="פגישה"><option value="תזכורת בוואטסאפ"></datalist>`, { req: 1 })}
+      <div class="field"><span class="lbl">מתי <span class="req">*</span></span><div class="seg" data-quick>${quickTimes().map(([lbl, dt], i) => `<button type="button" data-q="${i}" class="${dr.nextAt && Math.abs(new Date(dr.nextAt) - dt) < 60000 ? 'on' : ''}">${lbl}</button>`).join('')}</div><input type="datetime-local" name="nextAt" value="${esc(toLocalInput(dr.nextAt))}" aria-label="תאריך ושעה"></div>
+    </div>
+    <div data-won-only class="${kindOf(dr.stage) === 'won' ? 'stack' : 'hidden'}">${fld('סכום העסקה בפועל', inp('amount', dr.amount, 'number', 'min="0" inputmode="numeric"'), { req: measuresValue(l.bizId), hint: measuresValue(l.bizId) ? 'העסק מודד יעד כספי' : 'לא חובה' })}</div>
+    <div data-lost-only class="${kindOf(dr.stage) === 'lost' ? 'stack' : 'hidden'}">${fld('סיבת אובדן', `<select name="reason"><option value="">בחירה</option>${(b.lossReasons || DEFAULT_LOSS).map(r => opt(r, r, dr.reason)).join('')}</select>`, { req: 1 })}${fld('הסבר (לא חובה)', inp('reasonNote', dr.reasonNote))}</div>
+    <div class="err" data-err role="alert"></div>`;
+  const s = openSheet({
+    title: 'עדכון שיחה · ' + l.name, id: 'call-' + id, body: body(),
+    foot: `<button class="btn ${nextId ? '' : 'primary'}" data-save>שמירה</button>${nextId ? `<button class="btn primary" data-savenext>שמירה והבא</button>` : ''}`,
+    onMount: (el, api) => {
+      const sb = el.querySelector('.sb');
+      const sync = () => { dr.note = fv(el, 'note') ?? dr.note; dr.next = fv(el, 'next') ?? dr.next; const na = el.querySelector('[name=nextAt]'); if (na) dr.nextAt = na.value ? fromLocalInput(na.value) : ''; dr.amount = fv(el, 'amount') ?? dr.amount; dr.reason = fv(el, 'reason') ?? dr.reason; dr.reasonNote = fv(el, 'reasonNote') ?? dr.reasonNote; saveDraft(id, dr); };
+      sb.addEventListener('input', sync); sb.addEventListener('change', sync);
+      sb.addEventListener('click', e => {
+        const st = e.target.closest('[data-stage] button');
+        if (st) { sync(); dr.stage = st.dataset.k; saveDraft(id, dr); $$('[data-stage] button', el).forEach(x => x.classList.toggle('on', x === st)); const k = kindOf(dr.stage); el.querySelector('[data-open-only]').className = k === 'open' ? 'stack' : 'hidden'; el.querySelector('[data-won-only]').className = k === 'won' ? 'stack' : 'hidden'; el.querySelector('[data-lost-only]').className = k === 'lost' ? 'stack' : 'hidden'; }
+        const q = e.target.closest('[data-quick] button');
+        if (q) { const dt = quickTimes()[q.dataset.q][1]; dr.nextAt = dt.toISOString(); el.querySelector('[name=nextAt]').value = toLocalInput(dr.nextAt); $$('[data-quick] button', el).forEach(x => x.classList.toggle('on', x === q)); saveDraft(id, dr); }
+        if (e.target.closest('[data-objs]')) { sync(); openObjSheet(l.bizId); }
+      });
+      const doSave = async goNext => {
+        sync(); const err = el.querySelector('[data-err]'); err.textContent = '';
+        const k = kindOf(dr.stage);
+        if (k === 'open' && (!dr.next || !dr.nextAt)) { err.textContent = 'בפנייה פתוחה צריך לקבוע פעולה הבאה ומועד.'; return; }
+        if (k === 'won' && measuresValue(l.bizId) && !(Number(dr.amount) > 0)) { err.textContent = 'הזינו את סכום העסקה בפועל.'; return; }
+        if (k === 'lost' && !dr.reason) { err.textContent = 'בחרו סיבת אובדן.'; return; }
+        let cur = Store.get('leads', id);
+        if ((cur.rev || 0) !== dr.baseRev) {
+          const ok = await askConfirm(`${personName(cur.updatedBy)} עדכן/ה את הפנייה ${fmtWhen(cur.updatedAt)}, אחרי שפתחת את העדכון. העדכון שלך יתווסף להיסטוריה וידרוס את הסטטוס והפעולה הבאה. להמשיך?`, 'שמירה בכל זאת');
+          if (!ok) return; cur = Store.get('leads', id);
+        }
+        const t = nowISO(); const prev = stageOf(cur); const to = stages.find(s => s.key === dr.stage);
+        const u = { ...cur, stage: dr.stage, updatedAt: t, updatedBy: actorId(), rev: (cur.rev || 0) + 1 };
+        if (dr.note) u.lastSummary = dr.note;
+        const h = { t, by: actorId(), type: 'call', text: dr.note, from: cur.stage, to: dr.stage, fromL: prev.label, toL: to.label };
+        if (k === 'open') {
+          u.nextAction = dr.next; u.nextAt = dr.nextAt; h.next = dr.next; h.nextAt = dr.nextAt;
+          if (prev.kind !== 'open') { h.type = 'call'; u.closedAt = null; u.closedBy = null; u.lostReason = null; u.lostNote = null; u.dealAmount = null; u.history = [...(cur.history || []), { t, by: actorId(), type: 'reopen' }]; }
+          if (to.offer && !cur.firstOfferAt) u.firstOfferAt = t;
+        } else if (k === 'won') {
+          u.nextAction = null; u.nextAt = null;
+          if (prev.kind !== 'won') { u.closedAt = t; u.closedBy = c.role === 'rep' ? c.personId : cur.ownerId; }
+          u.dealAmount = Number(dr.amount) || null; h.amount = u.dealAmount; u.lostReason = null;
+        } else {
+          u.nextAction = null; u.nextAt = null; u.closedAt = null; u.closedBy = null; u.dealAmount = null; u.lostReason = dr.reason; u.lostNote = dr.reasonNote; h.reason = dr.reason + (dr.reasonNote ? ' · ' + dr.reasonNote : '');
+        }
+        u.history = [...(u.history || cur.history || []), h];
+        try {
+          await Store.put('leads', id, u);
+          delete S.drafts[id]; try { sessionStorage.setItem('lgs-drafts', JSON.stringify(S.drafts)); } catch { }
+          api.close(); toast('נשמר');
+          if (goNext && nextId && Store.get('leads', nextId)) { if (S.route === 'lead') go('lead-' + nextId); openCallUpdate(nextId, queueName); }
+        } catch (e) { err.textContent = errText(e); }
+      };
+      const b1 = el.querySelector('[data-save]'); b1.onclick = guard(b1, () => doSave(false));
+      const b2 = el.querySelector('[data-savenext]'); if (b2) b2.onclick = guard(b2, () => doSave(true));
+    }
+  });
+}
+ACTIONS.objFromLead = d => openObjSheet(Store.get('leads', d.id).bizId);
+function openObjSheet(bizId) {
+  const b = bizOf(bizId); const c = ctx();
+  openSheet({
+    title: 'התנגדויות ותשובות', wide: true, body: objLibraryHTML(c, b, '', true), onMount: el => {
+      const q = el.querySelector('[data-objq]');
+      q.oninput = () => { el.querySelector('[data-objlist]').innerHTML = objList(b.id, q.value).map(o => objCard(o, null)).join('') || '<div class="empty">לא נמצאה תשובה מתאימה.</div>'; };
+    }
+  });
+}
+ACTIONS.reopenLead = d => {
+  const l = Store.get('leads', d.id); const b = bizOf(l.bizId); const c = ctx();
+  const open = stagesOf(b).filter(s => s.kind === 'open');
+  const s = openSheet({
+    title: 'פתיחה מחדש', body: `<p class="small muted" style="margin:0">הפנייה תחזור לטיפול. הדוחות והיעדים יתעדכנו בהתאם.</p>${fld('שלב', `<select name="stage">${open.map(x => opt(x.key, x.label, 'followup')).join('')}</select>`)}${fld('סיבה', inp('why'))}${fld('הפעולה הבאה', inp('next', 'שיחת המשך'), { req: 1 })}${fld('מועד', inp('nextAt', toLocalInput(quickTimes()[1][1].toISOString()), 'datetime-local'), { req: 1 })}${c.role !== 'rep' ? fld('אחראי', `<select name="owner">${bizPeople(b.id).map(p => opt(p.id, p.name, l.ownerId)).join('')}</select>`) : ''}<div class="err" data-err></div>`,
+    foot: `<button class="btn primary" data-save>פתיחה מחדש</button>`, onMount: el => {
+      const btn = el.querySelector('[data-save]');
+      btn.onclick = guard(btn, async () => {
+        const next = fv(el, 'next'), nextAt = fromLocalInput(fv(el, 'nextAt')); if (!next || !nextAt) { el.querySelector('[data-err]').textContent = 'קבעו פעולה ומועד.'; return; }
+        const cur = Store.get('leads', l.id); const t = nowISO();
+        const owner = c.role === 'rep' ? cur.ownerId : (fv(el, 'owner') || cur.ownerId);
+        const hist = [...(cur.history || []), { t, by: actorId(), type: 'reopen', text: fv(el, 'why') }];
+        if (owner !== cur.ownerId) hist.push({ t, by: actorId(), type: 'reassign', from: cur.ownerId, to: owner });
+        try { await Store.put('leads', l.id, { ...cur, stage: fv(el, 'stage'), nextAction: next, nextAt, ownerId: owner, closedAt: null, closedBy: null, dealAmount: null, lostReason: null, lostNote: null, history: hist, updatedAt: t, updatedBy: actorId(), rev: (cur.rev || 0) + 1 }); s.close(); toast('הפנייה נפתחה מחדש'); }
+        catch (e) { el.querySelector('[data-err]').textContent = errText(e); }
+      });
+    }
+  });
+};
+ACTIONS.fixAmount = d => {
+  const l = Store.get('leads', d.id);
+  const s = openSheet({
+    title: 'תיקון סכום עסקה', short: true, body: fld('סכום העסקה בפועל', inp('amount', l.dealAmount || '', 'number', 'min="0" inputmode="numeric"'), { req: 1 }) + '<div class="err" data-err></div>', foot: `<button class="btn primary" data-save>שמירה</button>`, onMount: el => {
+      const btn = el.querySelector('[data-save]');
+      btn.onclick = guard(btn, async () => {
+        const v = Number(fv(el, 'amount')); if (!(v > 0)) { el.querySelector('[data-err]').textContent = 'הזינו סכום חיובי.'; return; }
+        const cur = Store.get('leads', l.id); const t = nowISO();
+        try { await Store.put('leads', l.id, { ...cur, dealAmount: v, history: [...(cur.history || []), { t, by: actorId(), type: 'amount', from: cur.dealAmount || 0, to: v }], updatedAt: t, updatedBy: actorId(), rev: (cur.rev || 0) + 1 }); s.close(); toast('הסכום עודכן'); }
+        catch (e) { el.querySelector('[data-err]').textContent = errText(e); }
+      });
+    }
+  });
+};
+ACTIONS.leadFile = d => {
+  const lf = Store.get('leads', d.id);
+  const s = openSheet({
+    title: 'הוספת קובץ לפנייה', short: true, body: uploaderHTML() + '<div class="err" data-err></div>', onMount: el => {
+      bindUploader(el, async f => {
+        const cur = Store.get('leads', d.id); const t = nowISO();
+        try { await Store.put('leads', d.id, { ...cur, files: [...(cur.files || []), f], history: [...(cur.history || []), { t, by: actorId(), type: 'file', text: f.name }], updatedAt: t, updatedBy: actorId(), rev: (cur.rev || 0) + 1 }); toast('הקובץ צורף'); s.close(); }
+        catch (e) { el.querySelector('[data-err]').textContent = errText(e); }
+      }, { biz: lf.bizId, kind: 'lead', rec: d.id });
+    }
+  });
+};
+
+/* ---------- services ---------- */
+ACTIONS.viewService = d => {
+  const sv = Store.get('services', d.id); if (!sv) return; const c = ctx(); const canEdit = c.admin || c.role === 'manager';
+  openSheet({
+    title: sv.name, body: `${sv.top ? '<span class="chip amber" style="align-self:flex-start">שירות מוביל</span>' : ''}<dl class="kv"><dt>למי מתאים</dt><dd>${esc(sv.forWhom || '—')}</dd><dt>מה הוא פותר</dt><dd>${esc(sv.solves || '—')}</dd><dt>מה כלול</dt><dd>${esc(sv.includes || '—')}</dd><dt>מחיר / טווח</dt><dd>${esc(sv.price || '—')}</dd></dl><div class="field"><span class="lbl">חומרי עזר</span>${filesList(sv.files)}</div>`,
+    foot: `<button class="btn" data-close>חזרה</button>${canEdit ? `<button class="btn" data-act="editService" data-id="${sv.id}">עריכה</button>` : ''}`
+  });
+};
+ACTIONS.editService = d => {
+  const b = activeBiz(); const sv = d.id ? Store.get('services', d.id) : { name: '', top: false, files: [] }; let files = clone(sv.files || []); const sid = d.id || uid();
+  S.sheets.filter(x => x.el.querySelector('[data-act=editService]')).forEach(x => x.close());
+  const s = openSheet({
+    title: d.id ? 'עריכת שירות' : 'שירות חדש', body: `${fld('שם', inp('name', sv.name), { req: 1 })}${fld('למי הוא מתאים', area('forWhom', sv.forWhom))}${fld('מה הוא פותר', area('solves', sv.solves))}${fld('מה כלול', area('includes', sv.includes))}${fld('מחיר או טווח (לא חובה)', inp('price', sv.price))}<label class="checkline"><input type="checkbox" name="top" ${sv.top ? 'checked' : ''}> שירות מוביל</label><div class="field"><span class="lbl">חומרי עזר</span><div data-files>${filesList(files, true)}</div>${uploaderHTML()}</div><div class="err" data-err></div>`,
+    foot: `${d.id ? '<button class="btn danger" data-del>מחיקה</button>' : ''}<button class="btn primary" data-save>שמירה</button>`, onMount: el => {
+      const redraw = () => el.querySelector('[data-files]').innerHTML = filesList(files, true);
+      el.querySelector('[data-files]').onclick = e => { const r = e.target.closest('[data-rmfile]'); if (r) { files.splice(+r.dataset.rmfile, 1); redraw(); } };
+      bindUploader(el, f => { files.push(f); redraw(); }, { biz: sv.bizId || b.id, kind: 'svc', rec: sid });
+      const btn = el.querySelector('[data-save]');
+      btn.onclick = guard(btn, async () => {
+        const v = { name: fv(el, 'name'), forWhom: fv(el, 'forWhom'), solves: fv(el, 'solves'), includes: fv(el, 'includes'), price: fv(el, 'price'), top: fv(el, 'top'), files };
+        if (!v.name) { el.querySelector('[data-err]').textContent = 'נדרש שם.'; return; }
+        const id = sid; const order = sv.order ?? Store.all('services').filter(x => x.bizId === b.id).length;
+        try { await Store.put('services', id, { ...sv, ...v, bizId: sv.bizId || b.id, order }); s.close(); toast('נשמר'); } catch (e) { el.querySelector('[data-err]').textContent = errText(e); }
+      });
+      const del = el.querySelector('[data-del]'); if (del) del.onclick = async () => { if (await askConfirm('למחוק את השירות? פניות שמשויכות אליו יישארו בלי שירות.', 'מחיקה', true)) { await Store.del('services', d.id); s.close(); } };
+    }
+  });
+};
+ACTIONS.moveSvc = async d => {
+  const sv = Store.get('services', d.id); const arr = Store.all('services').filter(x => x.bizId === sv.bizId && x.top).sort((a, b) => (a.order ?? 99) - (b.order ?? 99));
+  arr.forEach((x, i) => x.order = i); const i = arr.findIndex(x => x.id === sv.id); const j = i + Number(d.dir); if (j < 0 || j >= arr.length) return;
+  [arr[i].order, arr[j].order] = [arr[j].order, arr[i].order];
+  for (const x of [arr[i], arr[j]]) await Store.put('services', x.id, x);
+};
+
+/* ---------- objections ---------- */
+function objEditor(o, { propose } = {}) {
+  const b = activeBiz(); const svcs = b ? Store.all('services').filter(s => s.bizId === b.id) : [];
+  const fus = o.followups && o.followups.length ? o.followups : [{ if: '', say: '' }];
+  return `${fld('מה הלקוח אומר', inp('says', o.says), { req: 1 })}${propose ? '' : fld('מילות חיפוש', inp('keywords', o.keywords), { hint: 'מילים נוספות שהלקוח עשוי להגיד, מופרדות ברווח' })}
+  ${fld(propose ? 'מה עבד לך / מה היית עונה' : 'משפט קצר שאפשר לומר עכשיו', area('quick', o.quick), { req: !propose })}
+  ${propose ? '' : fld('שאלת בירור', area('clarify', o.clarify)) + `<div class="field"><span class="lbl">תשובות המשך לפי תגובת הלקוח</span><div class="stack" data-fus>${fus.map(f => `<div class="grid2" data-fu><input type="text" value="${esc(f.if)}" data-if placeholder="אם הלקוח…" aria-label="אם הלקוח"><input type="text" value="${esc(f.say)}" data-say placeholder="אומרים…" aria-label="אומרים"></div>`).join('')}</div><button type="button" class="btn sm" data-addfu style="align-self:flex-start">עוד תגובה</button></div>
+  ${svcs.length && o.bizId !== 'global' ? `<div class="field"><span class="lbl">שירותים רלוונטיים</span>${svcs.map(s => `<label class="checkline"><input type="checkbox" data-svc value="${s.id}" ${(o.serviceIds || []).includes(s.id) ? 'checked' : ''}> ${esc(s.name)}</label>`).join('')}</div>` : ''}`}<div class="err" data-err></div>`;
+}
+function readObj(el) {
+  return { says: fv(el, 'says'), keywords: fv(el, 'keywords') || '', quick: fv(el, 'quick'), clarify: fv(el, 'clarify') || '', followups: $$('[data-fu]', el).map(r => ({ if: r.querySelector('[data-if]').value.trim(), say: r.querySelector('[data-say]').value.trim() })).filter(f => f.if || f.say), serviceIds: $$('[data-svc]:checked', el).map(x => x.value) };
+}
+ACTIONS.proposeObj = () => {
+  const b = activeBiz();
+  const s = openSheet({
+    title: 'הצעת התנגדות מהשטח', body: `<p class="small muted" style="margin:0">רון יעבור על ההצעה, ינסח ויפרסם לצוות.</p>` + objEditor({}, { propose: true }), foot: `<button class="btn primary" data-save>שליחה לרון</button>`, onMount: el => {
+      const btn = el.querySelector('[data-save]');
+      btn.onclick = guard(btn, async () => {
+        const v = readObj(el); if (!v.says) { el.querySelector('[data-err]').textContent = 'כתבו מה הלקוח אמר.'; return; }
+        try { await Store.put('objections', uid(), { ...v, bizId: b.id, status: 'proposed', proposedBy: actorId(), createdAt: nowISO() }); s.close(); toast('ההצעה נשלחה'); } catch (e) { el.querySelector('[data-err]').textContent = errText(e); }
+      });
+    }
+  });
+};
+ACTIONS.newObj = d => ACTIONS.editObj({ global: d.global });
+ACTIONS.editObj = d => {
+  const o = d.id ? Store.get('objections', d.id) : { bizId: d.global ? 'global' : activeBiz().id, status: 'published' };
+  const s = openSheet({
+    title: o.status === 'proposed' ? 'עריכה ופרסום' : d.id ? 'עריכת תשובה' : 'תשובה חדשה', wide: true, body: objEditor(o),
+    foot: `${d.id ? '<button class="btn danger" data-del>מחיקה</button>' : ''}<button class="btn primary" data-save>${o.status === 'proposed' ? 'פרסום לצוות' : 'שמירה ופרסום'}</button>`, onMount: el => {
+      el.querySelector('[data-addfu]').onclick = () => el.querySelector('[data-fus]').insertAdjacentHTML('beforeend', `<div class="grid2" data-fu><input type="text" data-if placeholder="אם הלקוח…" aria-label="אם הלקוח"><input type="text" data-say placeholder="אומרים…" aria-label="אומרים"></div>`);
+      const btn = el.querySelector('[data-save]');
+      btn.onclick = guard(btn, async () => {
+        const v = readObj(el); if (!v.says || !v.quick) { el.querySelector('[data-err]').textContent = 'נדרשים מה הלקוח אומר ומשפט קצר לתשובה.'; return; }
+        try { await Store.put('objections', d.id || uid(), { ...o, ...v, status: 'published', publishedAt: nowISO(), createdAt: o.createdAt || nowISO() }); s.close(); toast('פורסם'); } catch (e) { el.querySelector('[data-err]').textContent = errText(e); }
+      });
+      const del = el.querySelector('[data-del]'); if (del) del.onclick = async () => { if (await askConfirm('למחוק את התשובה?', 'מחיקה', true)) { await Store.del('objections', d.id); s.close(); } };
+    }
+  });
+};
+
+/* ---------- questionnaires ---------- */
+const QTYPES = [['short', 'טקסט קצר'], ['long', 'טקסט ארוך'], ['number', 'מספר'], ['choice', 'בחירה'], ['file', 'קובץ מצורף']];
+ACTIONS.editForm = d => {
+  const f = d.id ? clone(Store.get('forms', d.id)) : { title: '', questions: [], bizId: d.global ? 'global' : activeBiz().id, version: 0 };
+  let qs = f.questions.length ? f.questions : [{ id: uid(), label: '', type: 'short', required: false }];
+  const draw = () => qs.map((q, i) => `<div class="card stack" data-q="${i}" style="padding:12px;gap:8px"><div class="row"><span class="small muted num">${i + 1}</span><input type="text" data-l value="${esc(q.label)}" placeholder="נוסח השאלה" style="flex:1;min-width:160px" aria-label="נוסח השאלה"></div><div class="row"><select data-t style="width:auto" aria-label="סוג">${QTYPES.map(([k, l]) => opt(k, l, q.type)).join('')}</select><label class="checkline small"><input type="checkbox" data-r ${q.required ? 'checked' : ''}> חובה</label><button type="button" class="btn sm ghost iconbtn" data-mv="-1" aria-label="למעלה">${ico('up', 15)}</button><button type="button" class="btn sm ghost iconbtn" data-mv="1" aria-label="למטה">${ico('down', 15)}</button><button type="button" class="btn sm ghost danger" data-rmq>הסרה</button></div>${q.type === 'choice' ? `<input type="text" data-o value="${esc((q.options || []).join(', '))}" placeholder="אפשרויות, מופרדות בפסיק" aria-label="אפשרויות">` : ''}</div>`).join('');
+  const s = openSheet({
+    title: d.id ? 'עריכת שאלון' : 'שאלון חדש', wide: true,
+    body: `${fld('שם השאלון', inp('title', f.title), { req: 1 })}<p class="small muted" style="margin:0">הגשות קודמות נשארות מקושרות לנוסח שעליו ענו.</p><div class="stack" data-qs>${draw()}</div><button type="button" class="btn sm" data-addq style="align-self:flex-start">הוספת שאלה</button><div class="err" data-err></div>`,
+    foot: `<button class="btn primary" data-save>שמירה</button>`, onMount: el => {
+      const sync = () => $$('[data-q]', el).forEach(r => { const q = qs[r.dataset.q]; q.label = r.querySelector('[data-l]').value.trim(); q.type = r.querySelector('[data-t]').value; q.required = r.querySelector('[data-r]').checked; const o = r.querySelector('[data-o]'); if (o) q.options = o.value.split(',').map(x => x.trim()).filter(Boolean); });
+      const box = el.querySelector('[data-qs]');
+      box.onchange = e => { if (e.target.matches('[data-t]')) { sync(); box.innerHTML = draw(); } };
+      box.onclick = e => { const r = e.target.closest('[data-q]'); if (!r) return; const i = +r.dataset.q; if (e.target.closest('[data-rmq]')) { sync(); qs.splice(i, 1); box.innerHTML = draw(); } const mv = e.target.closest('[data-mv]'); if (mv) { sync(); const j = i + Number(mv.dataset.mv); if (j >= 0 && j < qs.length) { [qs[i], qs[j]] = [qs[j], qs[i]]; box.innerHTML = draw(); } } };
+      el.querySelector('[data-addq]').onclick = () => { sync(); qs.push({ id: uid(), label: '', type: 'short', required: false }); box.innerHTML = draw(); };
+      const btn = el.querySelector('[data-save]');
+      btn.onclick = guard(btn, async () => {
+        sync(); const title = fv(el, 'title'); qs = qs.filter(q => q.label);
+        if (!title || !qs.length) { el.querySelector('[data-err]').textContent = 'נדרשים שם ולפחות שאלה אחת.'; return; }
+        if (qs.some(q => q.type === 'choice' && !(q.options || []).length)) { el.querySelector('[data-err]').textContent = 'לשאלת בחירה צריך אפשרויות.'; return; }
+        try { await Store.put('forms', d.id || uid(), { ...f, title, questions: qs, version: (f.version || 0) + 1, updatedAt: nowISO() }); s.close(); toast('השאלון נשמר'); } catch (e) { el.querySelector('[data-err]').textContent = errText(e); }
+      });
+    }
+  });
+};
+ACTIONS.assignForm = d => {
+  const f = Store.get('forms', d.id); const b = bizOf(f.bizId);
+  const s = openSheet({
+    title: 'הקצאת שאלון · ' + f.title, short: true, body: `${fld('למי', `<select name="who">${bizPeople(b.id).map(p => opt(p.id, p.name + ' · ' + roleLabel(p.role))).join('')}</select>`, { req: 1, hint: bizPeople(b.id).length ? '' : 'אין עדיין אנשי צוות בעסק.' })}${fld('מועד למילוי', inp('due', dateInput(addDays(new Date(), 7).toISOString()), 'date'))}<div class="err" data-err></div>`,
+    foot: `<button class="btn primary" data-save>הקצאה</button>`, onMount: el => {
+      const btn = el.querySelector('[data-save]');
+      btn.onclick = guard(btn, async () => {
+        const who = fv(el, 'who'); if (!who) { el.querySelector('[data-err]').textContent = 'בחרו איש צוות.'; return; }
+        try { await Store.put('responses', uid(), { formId: f.id, title: f.title, bizId: b.id, assigneeId: who, due: fromDateInput(fv(el, 'due')), status: 'todo', answers: {}, createdAt: nowISO(), assignedBy: actorId() }); s.close(); toast('השאלון הוקצה'); } catch (e) { el.querySelector('[data-err]').textContent = errText(e); }
+      });
+    }
+  });
+};
+ACTIONS.openResp = d => {
+  const r = Store.get('responses', d.id); const c = ctx(); if (!r) return;
+  const canFill = r.status !== 'submitted' && (c.admin || r.assigneeId === c.personId);
+  if (!canFill) {
+    const qs = r.snapshot ? r.snapshot.questions : (Store.get('forms', r.formId) || { questions: [] }).questions;
+    const ans = q => { const a = (r.answers || {})[q.id]; if (q.type === 'file') return a ? filesList([a]) : '—'; return esc(a ?? '—'); };
+    openSheet({ title: r.title, wide: true, body: `<div class="small muted">${esc(personName(r.assigneeId))} · ${r.status === 'submitted' ? `הוגש ${esc(fmtDT(r.submittedAt))} · נוסח גרסה ${r.snapshot ? r.snapshot.version : ''}` : 'טרם הוגש'}</div>${qs.map(q => `<div class="field"><span class="lbl">${esc(q.label)}</span><div>${ans(q)}</div></div>`).join('')}` });
+    return;
+  }
+  const f = Store.get('forms', r.formId); if (!f) { toast('השאלון נמחק'); return; }
+  const ans = clone(r.answers || {}); let timer; let saving = Promise.resolve();
+  const qHTML = q => {
+    const v = ans[q.id] ?? '';
+    const n = `name="q_${q.id}" data-qid="${q.id}"`;
+    let inner = '';
+    if (q.type === 'short') inner = `<input type="text" ${n} value="${esc(v)}">`;
+    else if (q.type === 'long') inner = `<textarea ${n}>${esc(v)}</textarea>`;
+    else if (q.type === 'number') inner = `<input type="number" ${n} value="${esc(v)}" inputmode="decimal">`;
+    else if (q.type === 'choice') inner = `<select ${n}><option value="">בחירה</option>${(q.options || []).map(o => opt(o, o, v)).join('')}</select>`;
+    else inner = `<div data-fileq="${q.id}">${v ? filesList([v]) : ''}</div><div data-upq="${q.id}">${uploaderHTML()}</div>`;
+    return `<div class="field"><label>${esc(q.label)}${q.required ? ' <span class="req">*</span>' : ''}</label>${inner}</div>`;
+  };
+  const s = openSheet({
+    title: r.title, wide: true, body: `<div class="small muted" data-saved>${r.status === 'draft' ? 'טיוטה שמורה' : 'טרם התחיל'}</div>${f.questions.map(qHTML).join('')}<div class="err" data-err></div>`,
+    foot: `<button class="btn primary" data-submit>הגשה</button>`, onMount: el => {
+      const persist = async () => { const cur = Store.get('responses', r.id); if (cur.status === 'submitted') return; await Store.put('responses', r.id, { ...cur, answers: ans, status: 'draft', updatedAt: nowISO() }); const sv = el.querySelector('[data-saved]'); if (sv) sv.textContent = 'נשמר אוטומטית · ' + new Date().toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' }); };
+      const queue = () => { clearTimeout(timer); timer = setTimeout(() => { saving = saving.then(persist).catch(() => { const sv = el.querySelector('[data-saved]'); if (sv) sv.innerHTML = '<span class="err">השמירה האוטומטית נכשלה. התשובות עדיין כאן — נסו שוב בעוד רגע.</span>'; }); }, 700); };
+      el.querySelector('.sb').addEventListener('input', e => { const t = e.target.closest('[data-qid]'); if (t) { ans[t.dataset.qid] = t.value; queue(); } });
+      el.querySelector('.sb').addEventListener('change', e => { const t = e.target.closest('[data-qid]'); if (t) { ans[t.dataset.qid] = t.value; queue(); } });
+      $$('[data-upq]', el).forEach(box => bindUploader(box, file => { ans[box.dataset.upq] = file; el.querySelector(`[data-fileq="${box.dataset.upq}"]`).innerHTML = filesList([file]); queue(); }, { biz: r.bizId, kind: 'resp', rec: r.id }));
+      const btn = el.querySelector('[data-submit]');
+      btn.onclick = guard(btn, async () => {
+        clearTimeout(timer); const miss = f.questions.filter(q => q.required && !(ans[q.id] && String(ans[q.id].name || ans[q.id]).trim()));
+        if (miss.length) { el.querySelector('[data-err]').textContent = 'חסרות תשובות חובה: ' + miss.map(q => q.label).join(', '); return; }
+        try { await saving; const cur = Store.get('responses', r.id); await Store.put('responses', r.id, { ...cur, answers: ans, status: 'submitted', submittedAt: nowISO(), snapshot: { title: f.title, version: f.version || 1, questions: clone(f.questions) } }); s.close(); toast('השאלון הוגש'); }
+        catch (e) { el.querySelector('[data-err]').textContent = errText(e); }
+      });
+    }
+  });
+};
+
+/* ---------- goals (Ron only; the database also refuses others) ---------- */
+ACTIONS.editGoal = d => {
+  const c = ctx(); if (!c.admin) return;
+  const b = activeBiz(); const g = d.id ? Store.get('goals', d.id) : { bizId: b.id, month: thisMonth(b.tz), scope: 'team', metric: measuresValue(b.id) ? 'value' : 'count', source: 'system' };
+  const s = openSheet({
+    title: d.id ? 'עריכת יעד' : 'יעד חדש', body: `${fld('עסק', `<select name="bizId">${Store.all('biz').map(x => opt(x.id, x.name, g.bizId)).join('')}</select>`)}${fld('חודש', inp('month', g.month, 'month'), { req: 1 })}
+    <div class="field"><span class="lbl">סוג יעד</span><div class="seg" data-scope>${[['team', 'יעד עסקי'], ['rep', 'יעד אישי']].map(([k, l]) => `<button type="button" data-k="${k}" class="${g.scope === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
+    <div data-repbox class="${g.scope === 'rep' ? '' : 'hidden'}">${fld('נציג', `<select name="repId">${bizPeople(g.bizId).map(p => opt(p.id, p.name, g.repId)).join('')}</select>`)}</div>
+    ${fld('מדד', `<select name="metric">${[['count', 'מספר עסקאות שנסגרו'], ['value', 'שווי העסקאות שנסגרו']].map(([k, l]) => opt(k, l, g.metric)).join('')}</select>`)}
+    ${fld('ערך יעד', inp('target', g.target || '', 'number', 'min="1" inputmode="numeric"'), { req: 1 })}
+    ${fld('מקור הביצוע', `<select name="source">${[['system', 'פניות במערכת'], ['external', 'CRM חיצוני (הזנה ידנית מצטברת)']].map(([k, l]) => opt(k, l, g.source)).join('')}</select>`)}
+    <div data-extbox class="${g.source === 'external' ? '' : 'hidden'}">${fld('שם המקור החיצוני', inp('extSource', g.extSource, 'text', 'placeholder="למשל: Monday, Salesforce"'))}</div><div class="err" data-err></div>`,
+    foot: `${d.id ? '<button class="btn" data-arch>ארכוב</button>' : ''}<button class="btn primary" data-save>שמירה</button>`, onMount: el => {
+      let scope = g.scope;
+      el.querySelector('[data-scope]').onclick = e => { const b2 = e.target.closest('button'); if (!b2) return; scope = b2.dataset.k; $$('[data-scope] button', el).forEach(x => x.classList.toggle('on', x === b2)); el.querySelector('[data-repbox]').classList.toggle('hidden', scope !== 'rep'); };
+      el.querySelector('[name=source]').onchange = e => el.querySelector('[data-extbox]').classList.toggle('hidden', e.target.value !== 'external');
+      el.querySelector('[name=bizId]').onchange = e => { el.querySelector('[name=repId]').innerHTML = bizPeople(e.target.value).map(p => opt(p.id, p.name)).join(''); };
+      const btn = el.querySelector('[data-save]');
+      btn.onclick = guard(btn, async () => {
+        const v = { bizId: fv(el, 'bizId'), month: fv(el, 'month'), scope, repId: scope === 'rep' ? fv(el, 'repId') : null, metric: fv(el, 'metric'), target: Number(fv(el, 'target')), source: fv(el, 'source'), extSource: fv(el, 'extSource') };
+        const err = el.querySelector('[data-err]');
+        if (!/^\d{4}-\d{2}$/.test(v.month)) { err.textContent = 'בחרו חודש.'; return; }
+        if (!(v.target > 0)) { err.textContent = 'ערך היעד צריך להיות מספר חיובי.'; return; }
+        if (scope === 'rep' && !v.repId) { err.textContent = 'בחרו נציג.'; return; }
+        const dup = Store.all('goals').find(x => x.id !== d.id && !x.archived && x.bizId === v.bizId && x.month === v.month && x.scope === v.scope && (x.repId || null) === (v.repId || null) && x.metric === v.metric);
+        if (dup) { err.textContent = 'כבר קיים יעד כזה לחודש הזה. ערכו אותו במקום ליצור חדש.'; return; }
+        try { await Store.put('goals', d.id || uid(), { ...g, ...v, updatedAt: nowISO(), createdAt: g.createdAt || nowISO() }); s.close(); toast('היעד נשמר'); } catch (e) { err.textContent = e && e.code === 'invalid_argument' ? 'רק רון יכול ליצור או לשנות יעדים.' : errText(e); }
+      });
+      const arch = el.querySelector('[data-arch]'); if (arch) arch.onclick = async () => { if (await askConfirm('לארכב את היעד? הוא לא יוצג יותר.', 'ארכוב')) { try { await Store.put('goals', d.id, { ...Store.get('goals', d.id), archived: true }); s.close(); } catch (e) { el.querySelector('[data-err]').textContent = errText(e); } } };
+    }
+  });
+};
+ACTIONS.extGoal = d => {
+  const g = Store.get('goals', d.id);
+  const s = openSheet({
+    title: 'עדכון ביצוע מצטבר', short: true, body: `<p class="small muted" style="margin:0">הערך החדש מחליף את הקודם. הקודם נשמר בהיסטוריה.</p>${fld('ביצוע מצטבר לחודש', inp('val', g.extValue || '', 'number', 'min="0"'), { req: 1 })}${fld('מקור', inp('src', g.extSource))}${fld('נכון לתאריך', inp('at', dateInput(nowISO()), 'date'))}${(g.extHistory || []).length ? `<details><summary class="small">היסטוריה</summary><div class="small muted">${g.extHistory.map(h => `${esc(fmtDate(h.at))}: ${esc(h.value)} (${esc(h.source || '')})`).join('<br>')}</div></details>` : ''}<div class="err" data-err></div>`,
+    foot: `<button class="btn primary" data-save>עדכון</button>`, onMount: el => {
+      const btn = el.querySelector('[data-save]');
+      btn.onclick = guard(btn, async () => {
+        const val = Number(fv(el, 'val')); if (!(val >= 0) || fv(el, 'val') === '') { el.querySelector('[data-err]').textContent = 'הזינו מספר.'; return; }
+        const cur = Store.get('goals', g.id); const hist = [...(cur.extHistory || [])]; if (cur.extAt) hist.push({ value: cur.extValue, source: cur.extSource, at: cur.extAt });
+        try { await Store.put('goals', g.id, { ...cur, extValue: val, extSource: fv(el, 'src'), extAt: fromDateInput(fv(el, 'at')) || nowISO(), extHistory: hist }); s.close(); toast('עודכן'); } catch (e) { el.querySelector('[data-err]').textContent = e && e.code === 'invalid_argument' ? 'רק רון יכול לעדכן יעדים.' : errText(e); }
+      });
+    }
+  });
+};
+
+/* ---------- improvement cycles ---------- */
+const CYC_FIELDS = [['title', 'כותרת קצרה', 'text'], ['finding', 'הממצא — הבעיה שנצפתה בפועל', 'area', 1], ['evidence', 'הראיה מהשטח', 'area'], ['change', 'השינוי שהצוות יתרגל', 'area', 1], ['tool', 'הכלי שאמסור', 'text'], ['owner', 'האחראי בעסק', 'text'], ['behavior', 'ההתנהגות שתיחשב יישום', 'area', 1], ['outcome', 'התוצאה העסקית שרוצים לבדוק', 'area'], ['baseline', 'נקודת מוצא', 'text'], ['implTarget', 'יעד יישום', 'text'], ['outcomeTarget', 'יעד תוצאה', 'text'], ['window', 'חלון מדידה', 'text'], ['reviewDate', 'מועד בדיקה ראשונה', 'date'], ['outcomeDef', 'אילו הזדמנויות נכנסות לקבוצת המדידה', 'area'], ['successDef', 'מה נחשב הצלחה בתוך החלון', 'area']];
+ACTIONS.editCycle = d => {
+  const b = activeBiz(); const x = d.id ? Store.get('cycles', d.id) : { bizId: b.id };
+  const s = openSheet({
+    title: d.id ? 'עריכת מחזור שיפור' : 'פתיחת מחזור שיפור', wide: true, body: CYC_FIELDS.map(([k, l, t, req]) => fld(l, t === 'area' ? area(k, x[k], 'rows="2"') : inp(k, x[k], t), { req })).join('') + '<div class="err" data-err></div>',
+    foot: `<button class="btn primary" data-save>${d.id ? 'שמירה' : 'פתיחת המחזור'}</button>`, onMount: el => {
+      const btn = el.querySelector('[data-save]');
+      btn.onclick = guard(btn, async () => {
+        const v = {}; CYC_FIELDS.forEach(([k]) => v[k] = fv(el, k));
+        if (!v.finding || !v.change || !v.behavior) { el.querySelector('[data-err]').textContent = 'נדרשים ממצא, שינוי והתנהגות שתיחשב יישום.'; return; }
+        const base = v.reviewDate ? new Date(v.reviewDate + 'T12:00') : addDays(new Date(), 7);
+        const checks = x.checks || [1, 2, 3, 4].map(i => ({ id: uid(), label: 'בדיקה ' + i, date: dateInput(addDays(base, (i - 1) * 7).toISOString()) }));
+        const id = d.id || uid();
+        try { await Store.put('cycles', id, { ...x, ...v, checks, status: x.status || 'active', createdAt: x.createdAt || nowISO(), cohorts: x.cohorts || [], repTasks: x.repTasks || [], sharedNotes: x.sharedNotes || [] }); s.close(); toast('נשמר'); if (!d.id) go('cycle-' + id); } catch (e) { el.querySelector('[data-err]').textContent = errText(e); }
+      });
+    }
+  });
+};
+async function patchCycle(id, fn) { const cur = clone(Store.get('cycles', id)); fn(cur); await Store.put('cycles', id, cur); }
+ACTIONS.addCheck = d => {
+  const s = openSheet({
+    title: 'הוספת בדיקה', short: true, body: fld('שם', inp('label', 'בדיקה ' + ((Store.get('cycles', d.id).checks || []).length + 1)), { req: 1 }) + fld('מועד', inp('date', dateInput(addDays(new Date(), 7).toISOString()), 'date')) + '<div class="err" data-err></div>', foot: `<button class="btn primary" data-save>הוספה</button>`, onMount: el => {
+      const btn = el.querySelector('[data-save]'); btn.onclick = guard(btn, async () => { try { await patchCycle(d.id, c => c.checks.push({ id: uid(), label: fv(el, 'label') || 'בדיקה', date: fv(el, 'date') })); s.close(); } catch (e) { el.querySelector('[data-err]').textContent = errText(e); } });
+    }
+  });
+};
+ACTIONS.addObs = d => {
+  const x = Store.get('cycles', d.id); const o = d.obs ? Store.get('obs', d.obs) : { checkId: d.check, result: '' };
+  const leads = Store.all('leads').filter(l => l.bizId === x.bizId).sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || '')).slice(0, 200);
+  const R = [['yes', 'כן'], ['no', 'לא'], ['na', 'לא חל'], ['unknown', 'לא ניתן לקבוע']];
+  const s = openSheet({
+    title: 'תצפית מהשטח', body: `${fld('בדיקה', `<select name="checkId">${(x.checks || []).map(k => opt(k.id, k.label, o.checkId)).join('')}</select>`)}${fld('נציג', `<select name="repId">${bizPeople(x.bizId).map(p => opt(p.id, p.name, o.repId)).join('')}</select>`, { req: 1 })}
+    ${fld('פנייה במערכת (לא חובה)', `<select name="leadId"><option value="">— מזהה חיצוני —</option>${leads.map(l => opt(l.id, l.name, o.leadId)).join('')}</select>`)}
+    ${fld('מזהה המקרה', inp('caseId', o.caseId), { req: 1, hint: 'שיחה, הודעה או הצעה שנבדקה. אותו מקרה נספר פעם אחת בכל בדיקה.' })}
+    ${fld('מה נצפה', area('observed', o.observed, 'rows="2"'))}
+    <div class="field"><span class="lbl">האם ההתנהגות יושמה? <span class="req">*</span></span><div class="seg" data-res>${R.map(([k, l]) => `<button type="button" data-k="${k}" class="${o.result === k ? 'on' : ''}">${l}</button>`).join('')}</div><span class="hint">${esc(x.behavior || '')}</span></div>
+    ${fld('משוב אחד לנציג', area('feedback', o.feedback, 'rows="2"'))}${fld('מועד לתרגול חוזר', inp('retrainAt', o.retrainAt, 'date'))}<div class="err" data-err></div>`,
+    foot: `<button class="btn primary" data-save>שמירת תצפית</button>`, onMount: el => {
+      let res = o.result;
+      el.querySelector('[data-res]').onclick = e => { const b2 = e.target.closest('button'); if (!b2) return; res = b2.dataset.k; $$('[data-res] button', el).forEach(z => z.classList.toggle('on', z === b2)); };
+      el.querySelector('[name=leadId]').onchange = e => { const l = Store.get('leads', e.target.value); if (l) { el.querySelector('[name=caseId]').value = l.name; if (l.ownerId) el.querySelector('[name=repId]').value = l.ownerId; } };
+      const btn = el.querySelector('[data-save]');
+      btn.onclick = guard(btn, async () => {
+        const v = { checkId: fv(el, 'checkId'), repId: fv(el, 'repId'), leadId: fv(el, 'leadId'), caseId: fv(el, 'caseId'), observed: fv(el, 'observed'), feedback: fv(el, 'feedback'), retrainAt: fv(el, 'retrainAt'), result: res };
+        if (!v.caseId || !v.result || !v.repId) { el.querySelector('[data-err]').textContent = 'נדרשים נציג, מזהה מקרה ותוצאה.'; return; }
+        const caseKey = hashStr((v.leadId || '') + '|' + v.caseId.trim().toLowerCase());
+        const id = `${x.id}x${v.checkId}x${caseKey}`;
+        try { if (d.obs && d.obs !== id) await Store.del('obs', d.obs); await Store.put('obs', id, { ...v, caseKey, cycleId: x.id, bizId: x.bizId, by: actorId(), at: nowISO() }); s.close(); toast('התצפית נשמרה'); } catch (e) { el.querySelector('[data-err]').textContent = errText(e); }
+      });
+    }
+  });
+};
+ACTIONS.checkSummary = d => {
+  const x = Store.get('cycles', d.id); const k = x.checks.find(z => z.id === d.check); const st = implStats(x.id, k.id);
+  const s = openSheet({
+    title: 'סיכום ' + k.label, body: `<div class="notice">יישום: ${st.pct === null ? 'אין מספיק נתונים' : fmtPct(st.pct) + ` מתוך ${st.n} מקרים`}</div>${fld('מועד הבדיקה', inp('date', k.date, 'date'))}${fld('החלטה', area('decision', k.decision, 'rows="2"'), { req: 1 })}${fld('משימה אחת', inp('task', k.task), { req: 1 })}<div class="grid2">${fld('אחראי', inp('taskOwner', k.taskOwner), { req: 1 })}${fld('מועד', inp('taskDue', k.taskDue, 'date'), { req: 1 })}</div><div class="err" data-err></div>`,
+    foot: `<button class="btn primary" data-save>שמירת סיכום</button>`, onMount: el => {
+      const btn = el.querySelector('[data-save]');
+      btn.onclick = guard(btn, async () => {
+        const v = { date: fv(el, 'date'), decision: fv(el, 'decision'), task: fv(el, 'task'), taskOwner: fv(el, 'taskOwner'), taskDue: fv(el, 'taskDue') };
+        if (!v.decision || !v.task || !v.taskOwner || !v.taskDue) { el.querySelector('[data-err]').textContent = 'כל פגישה מסתיימת בהחלטה, משימה אחת, אחראי ומועד.'; return; }
+        try { await patchCycle(x.id, c => Object.assign(c.checks.find(z => z.id === k.id), v)); s.close(); toast('נשמר'); } catch (e) { el.querySelector('[data-err]').textContent = errText(e); }
+      });
+    }
+  });
+};
+ACTIONS.editCohort = d => {
+  const x = Store.get('cycles', d.id); const k = d.k ? x.cohorts.find(z => z.id === d.k) : { windowDays: 14 };
+  const s = openSheet({
+    title: d.k ? 'עריכת קבוצת מדידה' : 'קבוצת מדידה חדשה', body: `${fld('שם הקבוצה', inp('name', k.name, 'text', 'placeholder="למשל: לפני השינוי"'), { req: 1 })}${fld('מקור הנתונים', inp('source', k.source, 'text', 'placeholder="המערכת / CRM / דוח ידני"'))}<div class="grid2">${fld('כניסה מתאריך', inp('entryFrom', k.entryFrom, 'date'), { req: 1 })}${fld('עד תאריך', inp('entryTo', k.entryTo, 'date'), { req: 1 })}</div>${fld('חלון החלטה לכל הזדמנות (ימים)', inp('windowDays', k.windowDays, 'number', 'min="0"'))}<div class="grid2">${fld('מספר הזדמנויות', inp('n', k.n ?? '', 'number', 'min="0"'))}${fld('מספר הצלחות', inp('success', k.success ?? '', 'number', 'min="0"'))}</div><div class="err" data-err></div>`,
+    foot: `<button class="btn primary" data-save>שמירה</button>`, onMount: el => {
+      const btn = el.querySelector('[data-save]');
+      btn.onclick = guard(btn, async () => {
+        const v = { name: fv(el, 'name'), source: fv(el, 'source'), entryFrom: fv(el, 'entryFrom'), entryTo: fv(el, 'entryTo'), windowDays: Number(fv(el, 'windowDays')) || 0, n: fv(el, 'n') === '' ? null : Number(fv(el, 'n')), success: fv(el, 'success') === '' ? null : Number(fv(el, 'success')) };
+        if (!v.name || !v.entryFrom || !v.entryTo) { el.querySelector('[data-err]').textContent = 'נדרשים שם ותקופת כניסה.'; return; }
+        if (v.n !== null && v.success !== null && v.success > v.n) { el.querySelector('[data-err]').textContent = 'מספר ההצלחות גדול ממספר ההזדמנויות.'; return; }
+        try { await patchCycle(x.id, c => { c.cohorts = c.cohorts || []; const i = c.cohorts.findIndex(z => z.id === d.k); if (i >= 0) c.cohorts[i] = { ...c.cohorts[i], ...v }; else c.cohorts.push({ id: uid(), ...v }); }); s.close(); } catch (e) { el.querySelector('[data-err]').textContent = errText(e); }
+      });
+    }
+  });
+};
+ACTIONS.repTask = d => {
+  const x = Store.get('cycles', d.id);
+  const s = openSheet({
+    title: 'משימה אישית לנציג', short: true, body: `${fld('נציג', `<select name="repId">${bizPeople(x.bizId).map(p => opt(p.id, p.name)).join('')}</select>`)}${fld('המשימה', area('text', '', 'rows="2"'), { req: 1 })}${fld('עד', inp('due', '', 'date'))}<div class="err" data-err></div>`,
+    foot: `<button class="btn primary" data-save>שמירה</button>`, onMount: el => {
+      const btn = el.querySelector('[data-save]');
+      btn.onclick = guard(btn, async () => { const v = { id: uid(), repId: fv(el, 'repId'), text: fv(el, 'text'), due: fv(el, 'due') }; if (!v.text || !v.repId) { el.querySelector('[data-err]').textContent = 'נדרשים נציג ומשימה.'; return; } try { await patchCycle(x.id, c => { c.repTasks = [...(c.repTasks || []), v]; }); s.close(); } catch (e) { el.querySelector('[data-err]').textContent = errText(e); } });
+    }
+  });
+};
+ACTIONS.addNote = d => {
+  const s = openSheet({
+    title: 'הערת הדרכה פרטית', short: true, body: `<p class="small muted" style="margin:0">ההערה נשמרת באזור שרק אתה יכול לקרוא, עד שתבחר לשתף.</p>${fld('הערה', area('text'))}<div class="err" data-err></div>`, foot: `<button class="btn primary" data-save>שמירה</button>`, onMount: el => {
+      const btn = el.querySelector('[data-save]');
+      btn.onclick = guard(btn, async () => { const t = fv(el, 'text'); if (!t) return; try { await Store.put('notes', uid(), { cycleId: d.id, text: t, at: nowISO(), shared: false }); s.close(); } catch (e) { el.querySelector('[data-err]').textContent = errText(e); } });
+    }
+  });
+};
+ACTIONS.shareNote = async d => {
+  const n = Store.get('notes', d.id); if (!(await askConfirm('לשתף את ההערה עם מנהל העסק והנציגים?', 'שיתוף'))) return;
+  try { await patchCycle(n.cycleId, c => { c.sharedNotes = [...(c.sharedNotes || []), { text: n.text, at: nowISO() }]; }); await Store.put('notes', n.id, { ...n, shared: true }); toast('שותף'); } catch (e) { toast(errText(e)); }
+};
+ACTIONS.closeCycle = d => {
+  const s = openSheet({
+    title: 'סיום מחזור השיפור', body: `${fld('מה אומץ כנוהל', area('adopted'), { req: 1 })}${fld('מי אחראי לביקורת', inp('auditor'), { req: 1 })}${fld('מה נבדוק בהמשך', area('nextCheck'))}<div class="err" data-err></div>`,
+    foot: `<button class="btn primary" data-save>סיום המחזור</button>`, onMount: el => {
+      const btn = el.querySelector('[data-save]');
+      btn.onclick = guard(btn, async () => { const v = { adopted: fv(el, 'adopted'), auditor: fv(el, 'auditor'), nextCheck: fv(el, 'nextCheck') }; if (!v.adopted || !v.auditor) { el.querySelector('[data-err]').textContent = 'נדרשים מה אומץ ומי אחראי לביקורת.'; return; } try { await patchCycle(d.id, c => Object.assign(c, v, { status: 'closed', closedAt: nowISO() })); s.close(); } catch (e) { el.querySelector('[data-err]').textContent = errText(e); } });
+    }
+  });
+};
+
+/* ---------- people ---------- */
+const newCode = () => Array.from({ length: 6 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 32)]).join('');
+ACTIONS.editPerson = d => {
+  const c = ctx(); const b = activeBiz(); const p = d.id ? Store.get('people', d.id) : { role: 'rep', services: [] };
+  const svcs = Store.all('services').filter(s => s.bizId === b.id);
+  const roles = c.admin ? [['rep', 'נציג מכירות'], ['manager', 'מנהל העסק']] : [['rep', 'נציג מכירות']];
+  const cur = d.id ? personCode(d.id) : '';
+  const s = openSheet({
+    title: d.id ? 'עריכת איש צוות' : 'הוספת איש צוות', body: `${fld('שם', inp('name', p.name), { req: 1 })}${fld('תפקיד', `<select name="role" ${d.id && !c.admin ? 'disabled' : ''}>${roles.map(([k, l]) => opt(k, l, p.role)).join('')}</select>`)}<div class="grid2">${fld('טלפון עסקי', inp('phone', p.phone, 'tel'))}${fld('מייל עסקי', inp('email', p.email, 'email'))}</div>${svcs.length ? `<div class="field"><span class="lbl">שירותים שבהם מטפל/ת</span>${svcs.map(x => `<label class="checkline"><input type="checkbox" data-svc value="${x.id}" ${(p.services || []).includes(x.id) ? 'checked' : ''}> ${esc(x.name)}</label>`).join('')}</div>` : ''}
+    ${d.id ? `<div class="notice small spread"><span>קוד אישי: <b class="ltr" data-codeview>${esc(cur || '—')}</b></span><button type="button" class="btn sm" data-newcode>הנפקת קוד חדש</button></div><label class="checkline"><input type="checkbox" name="active" ${p.active !== false ? 'checked' : ''}> פעיל/ה (ביטול מנתק מיד את הגישה)</label>` : `<p class="small muted" style="margin:0">קוד אישי ייווצר אוטומטית בשמירה.</p>`}<div class="err" data-err></div>`,
+    foot: `<button class="btn primary" data-save>שמירה</button>`, onMount: el => {
+      let renew = false;
+      const nc = el.querySelector('[data-newcode]'); if (nc) nc.onclick = () => { renew = true; el.querySelector('[data-codeview]').textContent = 'ייווצר בשמירה'; toast('בשמירה ייווצר קוד חדש והקוד הקודם יפסיק לעבוד'); };
+      const btn = el.querySelector('[data-save]');
+      btn.onclick = guard(btn, async () => {
+        const v = { name: fv(el, 'name'), role: el.querySelector('[name=role]').value, phone: fv(el, 'phone'), email: fv(el, 'email'), services: $$('[data-svc]:checked', el).map(x => x.value) };
+        if (!v.name) { el.querySelector('[data-err]').textContent = 'נדרש שם.'; return; }
+        if (d.id) v.active = fv(el, 'active');
+        const id = d.id || uid(); const base = { ...p }; delete base.inviteCode; delete base.userId;
+        try {
+          await Store.put('people', id, { ...base, ...v, bizId: p.bizId || b.id, createdAt: p.createdAt || nowISO() });
+          if (!d.id || renew || !cur) await putWithCode('codes', id, { bizId: p.bizId || b.id });
+          s.close(); toast(d.id ? 'נשמר' : `נוסף · קוד אישי ${personCode(id)}`);
+        } catch (e) { el.querySelector('[data-err]').textContent = errText(e); }
+      });
+    }
+  });
+};
+ACTIONS.editProfile = () => {
+  const c = ctx(); const p = c.person; const svcs = Store.all('services').filter(s => s.bizId === p.bizId);
+  const s = openSheet({
+    title: 'השלמת פרופיל', body: `${fld('שם', inp('name', p.name), { req: 1 })}<div class="grid2">${fld('טלפון עסקי', inp('phone', p.phone, 'tel'))}${fld('מייל עסקי', inp('email', p.email, 'email'))}</div>${svcs.length ? `<div class="field"><span class="lbl">שירותים שבהם אני מטפל/ת</span>${svcs.map(x => `<label class="checkline"><input type="checkbox" data-svc value="${x.id}" ${(p.services || []).includes(x.id) ? 'checked' : ''}> ${esc(x.name)}</label>`).join('')}</div>` : ''}${fld('ניסיון מקצועי', area('experience', p.experience))}${fld('מיומנות שאני רוצה לשפר', area('skill', p.skill))}<div class="err" data-err></div>`,
+    foot: `<button class="btn primary" data-save>שמירה</button>`, onMount: el => {
+      const btn = el.querySelector('[data-save]');
+      btn.onclick = guard(btn, async () => { const v = { name: fv(el, 'name'), phone: fv(el, 'phone'), email: fv(el, 'email'), experience: fv(el, 'experience'), skill: fv(el, 'skill'), services: $$('[data-svc]:checked', el).map(x => x.value) }; if (!v.name) { el.querySelector('[data-err]').textContent = 'נדרש שם.'; return; } try { await Store.put('people', p.id, { ...Store.get('people', p.id), ...v }); s.close(); toast('הפרופיל עודכן'); } catch (e) { el.querySelector('[data-err]').textContent = errText(e); } });
+    }
+  });
+};
+
+/* ================= boot ================= */
+let renderTimer;
+function renderKeepFocus() {
+  const a = document.activeElement; const key = a && a.closest && a.closest('#main') && (a.dataset.input || a.dataset.change);
+  const sel = key && a.selectionStart != null ? [a.selectionStart, a.selectionEnd] : null;
+  render();
+  if (key) { const n = document.querySelector(`#main [data-input="${key}"], #main [data-change="${key}"]`); if (n) { n.focus(); if (sel && n.setSelectionRange) try { n.setSelectionRange(sel[0], sel[1]); } catch { } } }
+}
+(async function boot() {
+  $('#app').innerHTML = '<div class="loading">טוען את Louder Growth System…</div>';
+  await Store.init();
+  if (Store.mode === 'remote') {
+    try { await Auth.boot(); } catch (e) { console.error(e); }
+  } else {
+    S.isOwner = true; /* preview mode in this browser: act as the system manager */
+  }
+  if (S.isOwner) { try { const b = localStorage.getItem('lgs-biz'); if (b && Store.get('biz', b)) S.bizId = b; } catch { } }
+  try { S.drafts = JSON.parse(sessionStorage.getItem('lgs-drafts') || '{}') || {}; } catch { S.drafts = {}; }
+  Store.on(() => { clearTimeout(renderTimer); renderTimer = setTimeout(renderKeepFocus, 60); });
+  window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); });
+  if (Store.mode === 'remote') setInterval(() => Auth.checkRevoked(), 60000);
+  render();
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => { });
+  window.__lgs = { Store, S, ctx, goalCalc, implStats, cohortState, render, Files, Auth };
+})();
+
+</script>
+</body>
+</html>

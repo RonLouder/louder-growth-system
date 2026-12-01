@@ -1,0 +1,31 @@
+{
+ "forms": [
+  {"id":"tplowner","bizId":"global","title":"שאלון לבעל העסק","kind":"owner","version":1,"questions":[
+   {"id":"q1","label":"מה העסק מוכר, ולמי?","type":"long","required":true},
+   {"id":"q2","label":"אילו שירותים מביאים היום את רוב ההכנסה?","type":"long","required":false},
+   {"id":"q3","label":"כמה פניות נכנסות בחודש, בערך?","type":"number","required":false},
+   {"id":"q4","label":"מאילו מקורות מגיעות רוב הפניות?","type":"long","required":false},
+   {"id":"q5","label":"כמה זמן עובר בדרך כלל מפנייה ועד סגירה?","type":"short","required":false},
+   {"id":"q6","label":"איפה לדעתך עסקאות נתקעות?","type":"long","required":true},
+   {"id":"q7","label":"מה היית רוצה להשיג במכירות בשלושת החודשים הקרובים?","type":"long","required":false},
+   {"id":"q8","label":"דוח פניות אחרון (אם יש)","type":"file","required":false}]},
+  {"id":"tplrep","bizId":"global","title":"שאלון היכרות לנציג","kind":"rep","version":1,"questions":[
+   {"id":"q1","label":"כמה זמן את/ה עובד/ת במכירות?","type":"short","required":true},
+   {"id":"q2","label":"באילו שירותים את/ה מטפל/ת?","type":"long","required":false},
+   {"id":"q3","label":"כמה שיחות מכירה את/ה מנהל/ת ביום, בערך?","type":"number","required":false},
+   {"id":"q4","label":"מה החלק הכי קל לך בשיחת מכירה?","type":"long","required":false},
+   {"id":"q5","label":"איזו התנגדות הכי קשה לך לענות עליה?","type":"long","required":true},
+   {"id":"q6","label":"איזו מיומנות היית רוצה לשפר בחודש הקרוב?","type":"long","required":true}]},
+  {"id":"tplfb","bizId":"global","title":"שאלון משוב לאחר תרגול","kind":"feedback","version":1,"questions":[
+   {"id":"q1","label":"איזה כלי תרגלת?","type":"short","required":true},
+   {"id":"q2","label":"עד כמה את/ה מרגיש/ה בטוח/ה ליישם אותו בשיחה אמיתית?","type":"choice","required":true,"options":["1 — בכלל לא","2","3","4","5 — לגמרי"]},
+   {"id":"q3","label":"מה עבד?","type":"long","required":false},
+   {"id":"q4","label":"איפה נתקעת?","type":"long","required":false},
+   {"id":"q5","label":"דוגמה ממקרה אמיתי (צילום מסך או קובץ)","type":"file","required":false}]}
+ ],
+ "objections": [
+  {"id":"tplexp","bizId":"global","status":"published","order":1,"says":"יקר לי","keywords":"יקר מחיר תקציב זול הנחה","quick":"כשאתה אומר יקר, זה מעבר לתקציב שתכננת או שיש הצעה אחרת שאתה משווה אליה?","clarify":"","followups":[{"if":"התקציב מגביל","say":"מבררים מה הכי חשוב לו לשמור בהצעה, ובונים את ההצעה סביב זה."},{"if":"משווה להצעה אחרת","say":"עוברים יחד מה כלול בכל אפשרות, כדי שההשוואה תהיה על אותם דברים."}],"serviceIds":[]},
+  {"id":"tplwa","bizId":"global","status":"published","order":2,"says":"שלח לי מחיר בוואטסאפ","keywords":"שלח תשלח וואטסאפ ווטסאפ מחיר הצעה מייל","quick":"אשלח לך מסודר את המחיר ומה כלול באפשרות שדיברנו עליה. מתי נוח שנעבור על זה יחד?","clarify":"","followups":[{"if":"נותן מועד","say":"קובעים את המועד שסוכם ישירות מכרטיס הפנייה: עדכון שיחה ← הפעולה הבאה."}],"serviceIds":[]},
+  {"id":"tplcheck","bizId":"global","status":"published","order":3,"says":"אני בודק עוד אפשרויות","keywords":"בודק אפשרויות משווה מתחרים חושב אחזור","quick":"מה הכי חשוב לך להשוות ביניהן? לפי זה אוכל לתת לך את הפרטים שיעזרו לך להחליט.","clarify":"","followups":[],"serviceIds":[]}
+ ]
+}
