@@ -2,17 +2,18 @@
 function navFor(c) {
   if (c.admin) return {
     tabs: [['businesses', 'העסקים', 'home'], ['leads', 'פניות', 'leads'], ['objections', 'התנגדויות', 'obj'], ['more', 'עוד', 'more']],
-    side: [['businesses', 'העסקים שלי'], ['sec', 'העסק הפעיל'], ['dash', 'לוח העסק'], ['leads', 'פניות'], ['objections', 'התנגדויות ותשובות'], ['goals', 'יעדים חודשיים'], ['cycles', 'מחזורי שיפור'], ['forms', 'שאלונים'], ['services', 'שירותים ומוצרים'], ['team', 'צוות'], ['biz', 'כרטיס העסק'], ['sec', 'כללי'], ['templates', 'תבניות כלליות'], ['feedbackinbox', 'משוב מהשטח'], ['errors', 'יומן תקלות']]
+    side: [['sec', 'כל העסקים'], ['businesses', 'העסקים שלי'], ['sec', 'העסק הפעיל'], ['dash', 'לוח העסק'], ['leads', 'פניות'], ['objections', 'התנגדויות ותשובות'], ['goals', 'יעדים חודשיים'], ['cycles', 'מחזורי שיפור'], ['forms', 'שאלונים'], ['services', 'שירותים ומוצרים'], ['team', 'צוות'], ['biz', 'כרטיס העסק'], ['sec', 'מערכת'], ['templates', 'תבניות כלליות'], ['feedbackinbox', 'משוב מהשטח'], ['errors', 'יומן תקלות']]
   };
   if (c.role === 'manager') return {
     tabs: [['dash', 'לוח', 'dash'], ['leads', 'פניות', 'leads'], ['objections', 'התנגדויות', 'obj'], ['more', 'עוד', 'more']],
-    side: [['dash', 'לוח העסק'], ['today', 'היום שלי'], ['leads', 'פניות'], ['objections', 'התנגדויות ותשובות'], ['team', 'צוות'], ['services', 'שירותים ומוצרים'], ['forms', 'שאלונים'], ['goals', 'יעדים'], ['cycles', 'מחזורי שיפור'], ['biz', 'כרטיס העסק'], ['profile', 'פרופיל אישי']]
+    side: [['sec', 'ניהול הצוות'], ['dash', 'לוח העסק'], ['team', 'צוות'], ['goals', 'יעדים'], ['cycles', 'מחזורי שיפור'], ['sec', 'מכירות'], ['today', 'היום שלי'], ['leads', 'פניות'], ['objections', 'התנגדויות ותשובות'], ['sec', 'ידע'], ['services', 'שירותים ומוצרים'], ['forms', 'שאלונים'], ['sec', 'הגדרות'], ['biz', 'כרטיס העסק'], ['profile', 'פרופיל אישי']]
   };
   return {
     tabs: [['today', 'היום', 'today'], ['leads', 'הפניות שלי', 'leads'], ['objections', 'התנגדויות', 'obj'], ['more', 'עוד', 'more']],
-    side: [['today', 'היום שלי'], ['leads', 'הפניות שלי'], ['objections', 'התנגדויות ותשובות'], ['services', 'שירותים'], ['forms', 'שאלונים'], ['feedback', 'משוב ומשימות'], ['goals', 'היעד שלי'], ['profile', 'פרופיל אישי']]
+    side: [['sec', 'העבודה שלי'], ['today', 'היום שלי'], ['leads', 'הפניות שלי'], ['goals', 'היעד שלי'], ['sec', 'ידע'], ['objections', 'התנגדויות ותשובות'], ['services', 'שירותים'], ['forms', 'שאלונים'], ['sec', 'התפתחות'], ['feedback', 'משוב ומשימות'], ['sec', 'חשבון'], ['profile', 'פרופיל אישי']]
   };
 }
+const NAV_ICON = { businesses: 'home', dash: 'dash', today: 'today', leads: 'leads', objections: 'obj', goals: 'target', cycles: 'cycle', forms: 'form', services: 'tag', team: 'team', biz: 'card', profile: 'user', feedback: 'chat', templates: 'layers', feedbackinbox: 'inbox', errors: 'alert' };
 const SCREEN_TITLES = { businesses: 'העסקים שלי', dash: 'לוח העסק', today: 'היום שלי', leads: 'פניות', lead: 'כרטיס פנייה', objections: 'התנגדויות ותשובות', services: 'שירותים ומוצרים', forms: 'שאלונים', goals: 'יעדים חודשיים', cycles: 'מחזורי שיפור', cycle: 'מחזור שיפור', team: 'צוות', biz: 'כרטיס העסק', profile: 'פרופיל אישי', feedback: 'משוב ומשימות', more: 'עוד', templates: 'תבניות כלליות', join: 'הצטרפות', errors: 'יומן תקלות', feedbackinbox: 'משוב מהשטח' };
 const homeOf = c => c.admin ? 'businesses' : c.role === 'manager' ? 'dash' : c.role === 'rep' ? 'today' : 'join';
 function go(r) { if (location.hash !== '#' + r) location.hash = r; else render(); }
@@ -51,8 +52,8 @@ function shell(c, r, inner) {
   return `${viewBanner}${stale}${local}${backupBanner}<div class="shell">
   <aside class="side" aria-label="ניווט">
     <div class="brandline"><img class="logo" src="${LOGO}" alt="LOUDER"><span class="appname">Louder Growth System</span></div>
-    <nav class="nav">${nav.side.map(([k, l]) => k === 'sec' ? `<div class="sec">${esc(l)}</div>` : `<a href="#${k}" class="${cur === k ? 'on' : ''}">${esc(l)}</a>`).join('')}</nav>
-    <div class="who">${c.admin ? esc(ADMIN_NAME) + ' · מנהל המערכת' : c.person ? esc(c.person.name) + ' · ' + esc(roleLabel(c.role)) : ''}${Store.mode === 'remote' && !c.viewing ? `<button class="btn sm ghost" data-logout style="margin-top:6px;padding:0">יציאה</button>` : ''}</div>
+    <nav class="nav">${nav.side.map(([k, l]) => k === 'sec' ? `<div class="sec">${esc(l)}</div>` : `<a href="#${k}" class="${cur === k ? 'on' : ''}"${cur === k ? ' aria-current="page"' : ''}>${ico(NAV_ICON[k] || 'leads', 18)}<span>${esc(l)}</span></a>`).join('')}</nav>
+    ${(() => { const nm = c.admin ? ADMIN_NAME : c.person ? c.person.name : ''; const ini = String(nm).trim().split(/\s+/).map(w => w[0] || '').slice(0, 2).join(''); return nm ? `<div class="who"><span class="avatar" aria-hidden="true">${esc(ini)}</span><span class="whot"><b>${esc(nm)}</b><span>${esc(c.admin ? 'מנהל המערכת' : roleLabel(c.role))}</span></span>${Store.mode === 'remote' && !c.viewing ? `<button class="whoout" data-logout aria-label="יציאה מהמערכת" title="יציאה">${ico('out', 18)}</button>` : ''}</div>` : ''; })()}
   </aside>
   <div class="main">
     <header class="top"><img class="mlogo" src="${LOGO}" alt="LOUDER"><div class="titles"><div class="biz">${esc(bizTitle)}</div><div class="screen">${esc(SCREEN_TITLES[r.name] || '')}</div></div>${r.name !== 'businesses' && r.name !== 'templates' ? switcher : ''}${c.viewing ? '' : bellHTML()}</header>
