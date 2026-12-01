@@ -48,7 +48,7 @@ const fmtPct = v => (Math.round(v * 10) / 10).toLocaleString('he-IL') + '%';
 
 /* ================= data store ================= */
 /* Server mode = Supabase (window.LGS_CONFIG). Preview mode = this browser only (no config). */
-const COLS = ['biz', 'biz_codes', 'people', 'codes', 'leads', 'services', 'objections', 'forms', 'responses', 'goals', 'cycles', 'obs', 'notes'];
+const COLS = ['biz', 'biz_codes', 'people', 'codes', 'leads', 'services', 'objections', 'forms', 'responses', 'goals', 'cycles', 'obs', 'notes', 'feedback', 'admin_meta'];
 const CFG = window.LGS_CONFIG && window.LGS_CONFIG.url ? window.LGS_CONFIG : null;
 let sb = null;
 const Store = {
@@ -93,7 +93,7 @@ const Store = {
     }));
     this.channel.subscribe();
     clearInterval(this.poll);
-    const refresh = async () => { if (document.visibilityState !== 'visible') return; try { await this.loadRemote(); this.emit(); } catch { } };
+    const refresh = async () => { if (document.visibilityState !== 'visible') return; try { await this.loadRemote(); this.emit(); if (typeof Notifs !== 'undefined') Notifs.refresh(); } catch { } };
     this.poll = setInterval(refresh, 45000);
     document.addEventListener('visibilitychange', refresh);
   },
@@ -125,6 +125,38 @@ const Store = {
     this.emit();
     return id;
   },
+  /* read the newest copy, apply the change, save; if someone saved in between, start again from their version */
+  async mutate(col, id, fn) {
+    if (this.failNext) { this.failNext = false; await sleep(200); throw { code: 'unavailable', message: 'simulated' }; }
+    if (this.mode !== 'remote') {
+      const cur = this.data[col][id]; if (!cur) throw { code: 'invalid_argument' };
+      const next = fn(clone(cur)); next.rev = (cur.rev || 0) + 1; await sleep(120);
+      this.data[col][id] = { ...next, id }; this.persistLocal(); this.emit(); return this.data[col][id];
+    }
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const { data: rows, error: e1 } = await sb.from(col).select('id,data').eq('id', id);
+      if (e1) { const m = mapErr(e1); if (m.code === 'unavailable' && attempt < 4) { await sleep(600); continue; } throw m; }
+      if (!rows || !rows.length) { Auth.checkRevoked(); throw { code: 'invalid_argument', message: 'not visible' }; }
+      const cur = { ...rows[0].data, id };
+      const next = fn(clone(cur)); delete next.id; delete next._v; next.rev = (cur.rev || 0) + 1;
+      const { data, error } = await sb.from(col).update({ data: next }).eq('id', id).select('id');
+      if (error) { const m = mapErr(error); if ((m.code === 'stale' || m.code === 'unavailable') && attempt < 4) { await sleep(150 + Math.random() * 400); continue; } if (m.code === 'invalid_argument') Auth.checkRevoked(); throw m; }
+      if (!data || !data.length) { Auth.checkRevoked(); throw { code: 'invalid_argument', message: 'no row updated' }; }
+      this.data[col][id] = { ...next, id }; this.emit(); return this.data[col][id];
+    }
+    throw { code: 'unavailable', message: 'too many retries' };
+  },
+  async bulkInsert(col, docs) {
+    if (this.mode !== 'remote') { docs.forEach(d => { this.data[col][d.id] = { ...d }; }); this.persistLocal(); this.emit(); return docs.length; }
+    let n = 0;
+    for (let i = 0; i < docs.length; i += 200) {
+      const chunk = docs.slice(i, i + 200).map(d => { const x = { ...d }; delete x.id; return { id: d.id, data: x }; });
+      const { error } = await sb.from(col).insert(chunk);
+      if (error) throw { ...mapErr(error), done: n };
+      chunk.forEach(r => { this.data[col][r.id] = { ...r.data, id: r.id }; }); n += chunk.length;
+    }
+    this.emit(); return n;
+  },
   async del(col, id) {
     if (this.mode === 'remote') { const { error } = await sb.from(col).delete().eq('id', id); if (error) throw mapErr(error); }
     delete this.data[col][id]; if (this.mode === 'local') this.persistLocal();
@@ -136,6 +168,7 @@ function mapErr(e) {
   const c = String(e.code || ''), m = String(e.message || '');
   if (c === '42501' || /row-level security|permission denied/i.test(m)) return { code: 'invalid_argument', message: m };
   if (c === '23505') return { code: 'conflict', message: m };
+  if (c === '40001' || /stale_write/.test(m)) return { code: 'stale', message: m };
   if (c === 'PGRST301' || /JWT/i.test(m)) return { code: 'revoked', message: m };
   if (/already_submitted/.test(m)) return { code: 'submitted', message: m };
   return { code: 'unavailable', message: m };
@@ -147,6 +180,7 @@ function errText(e) {
   if (c === 'submitted') return 'השאלון כבר הוגש ולא ניתן לשנות אותו.';
   if (c === 'quota_exceeded') return 'נגמר המקום במסד הנתונים.';
   if (c === 'revoked') return 'פג תוקף הכניסה. היכנסו מחדש.';
+  if (c === 'stale') return 'מישהו אחר עדכן את אותה רשומה בדיוק עכשיו. נסו לשמור שוב.';
   return 'השמירה נכשלה, כנראה בגלל החיבור. מה שהקלדתם נשמר כאן — נסו שוב.';
 }
 
@@ -306,7 +340,7 @@ const ICON = {
   more: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>', dash: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
   phone: '<path d="M5 3h4l2 5-3 2a11 11 0 0 0 6 6l2-3 5 2v4a2 2 0 0 1-2 2A18 18 0 0 1 3 5a2 2 0 0 1 2-2z"/>', wa: '<path d="M4 20l1.3-4A8 8 0 1 1 8 18.7z"/><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1-1.6-2-1-1 .8a4 4 0 0 1-2.2-2.2l.8-1-1-2z"/>',
   copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>', close: '<path d="M6 6l12 12M18 6 6 18"/>',
-  up: '<path d="M12 19V5M5 12l7-7 7 7"/>', down: '<path d="M12 5v14M19 12l-7 7-7-7"/>', star: '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>'
+  up: '<path d="M12 19V5M5 12l7-7 7 7"/>', bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 21a2 2 0 0 0 4 0"/>', down: '<path d="M12 5v14M19 12l-7 7-7-7"/>', star: '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>'
 };
 const ico = (n, s = 20) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[n]}</svg>`;
 
@@ -352,3 +386,14 @@ function guard(btn, fn) {
     try { return await fn(...a); } finally { delete btn.dataset.busy; btn.disabled = false; btn.innerHTML = o; }
   };
 }
+
+/* ================= error log: every device reports unexpected errors to Ron ================= */
+const Errors = {
+  sent: 0,
+  report(msg, stack) {
+    if (Store.mode !== 'remote' || !sb || this.sent >= 10) return; this.sent++;
+    try { sb.from('client_errors').insert({ msg: String(msg || '').slice(0, 500), stack: String(stack || '').slice(0, 2000), url: location.hash.slice(0, 200), ua: navigator.userAgent.slice(0, 300) }).then(() => { }, () => { }); } catch { }
+  }
+};
+window.addEventListener('error', e => Errors.report(e.message, e.error && e.error.stack));
+window.addEventListener('unhandledrejection', e => { const r = e.reason || {}; if (r && r.code && ['invalid_argument', 'stale', 'unavailable', 'conflict', 'revoked', 'client', 'submitted'].includes(r.code)) return; Errors.report(r.message || String(r), r.stack); });

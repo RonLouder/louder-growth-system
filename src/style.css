@@ -217,3 +217,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--ink);outline-off
 .codein{direction:ltr;text-align:right;letter-spacing:.12em;text-transform:uppercase;font-variant-numeric:tabular-nums}
 .codein::placeholder{letter-spacing:0;text-transform:none}
 .loginbox .seg button{flex:1}
+/* bell */
+.bell{position:relative;flex:none}
+.bellcount{position:absolute;top:4px;inset-inline-end:2px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--red);color:#fff;font-size:11px;font-weight:700;line-height:18px;text-align:center;font-variant-numeric:tabular-nums}
+.banner button[data-act2]{background:var(--amber);color:#fff}

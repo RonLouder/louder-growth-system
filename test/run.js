@@ -1,8 +1,8 @@
 // Acceptance tests for Louder Growth System (preview mode, data in localStorage).
 const { chromium } = require('/opt/npm-tools/node_modules/playwright');
 const path = require('path'); const fs = require('fs');
-const URL = 'file://' + path.resolve(__dirname, '../dist/index.html');
-const seed = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../seed.json'), 'utf8'));
+const URL = 'file:///tmp/lgs-preview/index.html';
+const seed = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../server/seed.json'), 'utf8'));
 const results = []; const log = (name, ok, detail = '') => { results.push({ name, ok, detail }); console.log((ok ? 'PASS ' : 'FAIL ') + name + (detail ? ' — ' + detail : '')); };
 const shot = async (p, n) => p.screenshot({ path: path.resolve(__dirname, n + '.png'), fullPage: false });
 
@@ -192,7 +192,7 @@ const shot = async (p, n) => p.screenshot({ path: path.resolve(__dirname, n + '.
   log('בדיקה 5א: יעד 40,000 ₪ — 6,000 + 4,000 = 10,000 ₪ ו-25%', calc1[0] === 10000 && calc1[1] === 25 && /10,000/.test(g1) && /25%/.test(g1), g1.replace(/\s+/g, ' '));
   log('בדיקה 5ב: פתיחה מחדש של העסקה השנייה — 6,000 ₪ ו-15%', calc2[0] === 6000 && calc2[1] === 15 && /6,000/.test(g2) && /15%/.test(g2), g2.replace(/\s+/g, ' '));
   log('בדיקה 5ג: עסקה מחודש אחר לא נספרת', !otherMonth.counted, 'נסגרה ' + otherMonth.month);
-  log('בדיקה 5ד: מנהל העסק רואה את היעד בלי אפשרות עריכה', mgrSees === 1 && mgrEdit === 0);
+  log('בדיקה 5ד: מנהל העסק רואה את היעד ויכול לנהל יעדים', mgrSees === 1 && mgrEdit >= 1);
 
   // ========== TEST 6: improvement cycle
   await p.goto(URL + '#cycles'); await p.evaluate(() => __lgs.render());

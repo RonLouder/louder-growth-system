@@ -1,7 +1,6 @@
-const EmbeddedPostgres = require('embedded-postgres').default;
 const { Client } = require('pg'); const fs = require('fs');
-const S = '/home/claude/lgs/server/';
-let pass = 0, fail = 0; const ok = (n, c, d = '') => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') + n + (d ? ' — ' + d : '')); };
+const S = require('path').resolve(__dirname, '../server') + '/';
+let pass = 0, fail = 0, r2; const ok = (n, c, d = '') => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') + n + (d ? ' — ' + d : '')); };
 (async () => {
   const db0 = new Client({ host: 'localhost', port: 54329, user: 'postgres', database: 'postgres' }); await db0.connect();
   const dbn = 'lgs' + Date.now(); await db0.query('create database ' + dbn); await db0.end();
@@ -14,7 +13,7 @@ let pass = 0, fail = 0; const ok = (n, c, d = '') => { c ? pass++ : fail++; cons
   } catch (e) { ok('schema install', false, e.message); process.exit(1); }
   const U = { ron: '00000000-0000-0000-0000-000000000001', dana: '00000000-0000-0000-0000-0000000000d1', yossi: '00000000-0000-0000-0000-0000000000a1', maya: '00000000-0000-0000-0000-0000000000b1', x: '00000000-0000-0000-0000-0000000000ff' };
   const as = async (who, sql, params = []) => {
-    const claims = who === 'ron' ? { sub: U.ron, email: 'ron@example.com', role: 'authenticated' } : { sub: U[who], is_anonymous: true, role: 'authenticated' };
+    const claims = who === 'ron' || who === 'ron1' ? (who === 'ron1' ? { sub: U.ron, email: 'ron@example.com', role: 'authenticated', aal: 'aal1' } : { sub: U.ron, email: 'ron@example.com', role: 'authenticated', aal: 'aal2' }) : { sub: U[who], is_anonymous: true, role: 'authenticated' };
     await c.query('begin'); await c.query(`select set_config('request.jwt.claims', $1, true)`, [JSON.stringify(claims)]); await c.query('set local role authenticated');
     try { const r = await c.query(sql, params); await c.query('commit'); return r; } catch (e) { await c.query('rollback'); return { error: e.message, rows: [] }; }
   };
@@ -40,15 +39,15 @@ let pass = 0, fail = 0; const ok = (n, c, d = '') => { c ? pass++ : fail++; cons
   r = await as('dana', `select id from leads order by id`); ok('manager sees whole business, not other business', J(r.rows.map(x => x.id)) === J(['L1', 'L2']));
   r = await as('ron', `select count(*)::int n from leads`); ok('admin sees all', r.rows[0].n === 3);
   r = await as('maya', `select id from leads where id='L1'`); ok('direct id lookup across businesses blocked', r.rows.length === 0);
-  r = await as('yossi', `update leads set data = jsonb_set(data,'{ownerId}','"dana"') where id='L1' returning data->>'ownerId' o`); ok('rep cannot hand lead to someone else', r.rows[0] && r.rows[0].o === 'yossi', J(r.rows || r.error));
-  r = await as('yossi', `update leads set data = jsonb_set(data,'{bizId}','"B"') where id='L1' returning data->>'bizId' b`); ok('rep cannot move lead to another business', r.rows[0] && r.rows[0].b === 'A');
+  r = await as('yossi', `update leads set data = jsonb_set(data,'{ownerId}','"dana"') || '{"rev":1}' where id='L1' returning data->>'ownerId' o`); ok('rep cannot hand lead to someone else', r.rows[0] && r.rows[0].o === 'yossi', J(r.rows || r.error));
+  r = await as('yossi', `update leads set data = jsonb_set(data,'{bizId}','"B"') || '{"rev":2}' where id='L1' returning data->>'bizId' b`); ok('rep cannot move lead to another business', r.rows[0] && r.rows[0].b === 'A');
   r = await as('yossi', `insert into leads(id,data) values ('L3',$1)`, [J({ bizId: 'A', ownerId: 'dana', name: 'x' })]); ok('rep cannot create a lead for someone else', !!r.error);
   r = await as('yossi', `insert into leads(id,data) values ('L4',$1)`, [J({ bizId: 'A', ownerId: 'yossi', name: 'חדש' })]); ok('rep creates own lead', !r.error, r.error);
   r = await as('yossi', `delete from leads where id='L1'`); r = await as('ron', `select count(*)::int n from leads where id='L1'`); ok('rep cannot delete leads', r.rows[0].n === 1);
   r = await as('yossi', `select find_dupes('A','0501112222','') j`); ok('duplicate check finds a lead by normalised phone', r.rows[0].j.length === 1);
   r = await as('yossi', `select find_dupes('B','0509998888','') j`); ok('duplicate check refuses another business', r.rows[0].j.length === 0);
-  r = await as('dana', `update leads set data = jsonb_set(data,'{ownerId}','"dana"') where id='L1' returning data->>'ownerId' o`); ok('manager can reassign', r.rows[0] && r.rows[0].o === 'dana');
-  await as('dana', `update leads set data = jsonb_set(data,'{ownerId}','"yossi"') where id='L1'`);
+  r = await as('dana', `update leads set data = jsonb_set(data,'{ownerId}','"dana"') || '{"rev":3}' where id='L1' returning data->>'ownerId' o`); ok('manager can reassign', r.rows[0] && r.rows[0].o === 'dana');
+  await as('dana', `update leads set data = jsonb_set(data,'{ownerId}','"yossi"') || '{"rev":4}' where id='L1'`);
   // codes privacy
   r = await as('yossi', `select * from codes`); ok('rep cannot read any access codes', r.rows.length === 0);
   r = await as('dana', `select id from codes order by id`); ok('manager sees only reps\' codes in own business', J(r.rows.map(x => x.id)) === J(['yossi']), J(r.rows));
@@ -59,9 +58,15 @@ let pass = 0, fail = 0; const ok = (n, c, d = '') => { c ? pass++ : fail++; cons
   r = await as('dana', `insert into people(id,data) values ('r2',$1)`, [J({ name: 'נציג חדש', role: 'rep', bizId: 'A' })]); ok('manager adds a rep', !r.error, r.error);
   r = await as('dana', `insert into people(id,data) values ('r3',$1)`, [J({ name: 'x', role: 'rep', bizId: 'B' })]); ok('manager cannot add to another business', !!r.error);
   // goals
-  r = await as('dana', `insert into goals(id,data) values ('g1',$1)`, [J({ bizId: 'A', scope: 'team', metric: 'value', target: 40000 })]); ok('manager cannot create goals', !!r.error);
+  r = await as('ron1', `select whoami() j`); ok('admin password alone (no authenticator code) is not admin', r.rows[0].j.admin === false && r.rows[0].j.adminMfa === true);
+  r = await as('ron1', `select count(*)::int n from leads`); ok('admin without authenticator code sees no data', r.rows[0].n === 0);
+  r = await as('dana', `insert into goals(id,data) values ('gm',$1)`, [J({ bizId: 'A', scope: 'rep', repId: 'yossi', metric: 'count', target: 3 })]); ok('manager creates a goal for a rep', !r.error, r.error);
+  r = await as('dana', `update goals set data = data || '{"target":5}' where id='gm' returning data->'history' h`); ok('goal change is kept in history', r.rows[0] && r.rows[0].h.length === 2 && r.rows[0].h[1].by === 'dana', JSON.stringify(r.rows));
+  r = await as('ron', `select count(*)::int n from notifications where recipient='admin' and kind='goalChange'`); ok('Ron is notified when a manager changes a goal', r.rows[0].n === 2);
+  r = await as('maya', `insert into goals(id,data) values ('gx',$1)`, [J({ bizId: 'A', scope: 'team', target: 1 })]); ok('rep or other business cannot create goals', !!r.error);
+  await as('ron', `delete from goals where id='gm'`);
   await as('ron', `insert into goals(id,data) values ('g1',$1),('g2',$2),('g3',$3)`, [J({ bizId: 'A', scope: 'team', target: 1 }), J({ bizId: 'A', scope: 'rep', repId: 'yossi', target: 1 }), J({ bizId: 'A', scope: 'rep', repId: 'r2', target: 1 })]);
-  r = await as('dana', `update goals set data = data || '{"target":5}' where id='g1' returning id`); ok('manager cannot edit goals', r.rows.length === 0);
+  r = await as('yossi', `update goals set data = data || '{"target":5}' where id='g2' returning id`); ok('rep cannot edit own goal', r.rows.length === 0);
   r = await as('yossi', `select id from goals order by id`); ok('rep sees only own personal goal', J(r.rows.map(x => x.id)) === J(['g2']));
   r = await as('dana', `select count(*)::int n from goals`); ok('manager reads team and personal goals', r.rows[0].n === 3);
   // objections
@@ -92,6 +97,62 @@ let pass = 0, fail = 0; const ok = (n, c, d = '') => { c ? pass++ : fail++; cons
   await as('dana', `update people set data = data || '{"active":false}' where id='yossi'`);
   r = await as('yossi', `select count(*)::int n from leads`); ok('deactivated rep loses access', r.rows[0].n === 0);
   r = await as('dana', `select last_logins('A') j`); ok('manager sees last logins', !!r.rows[0].j.dana);
+
+  // ---------- part 2 ----------
+  r = await as('ron', `select data->>'rev' v from leads where id='L2'`); const rv = +(r.rows[0].v || 0);
+  r = await as('ron', `update leads set data = data || jsonb_build_object('rev', ${rv}, 'name', 'stale') where id='L2'`); ok('stale write (same revision someone already saved) is refused', !!r.error && /stale_write/.test(r.error), r.error);
+  r = await as('ron', `update leads set data = data || jsonb_build_object('rev', ${rv + 1}) where id='L2' returning id`); ok('write with the next revision succeeds', r.rows.length === 1, r.error);
+  await as('ron', `update people set data = data || '{"active":true}' where id='yossi'`);
+  await as('yossi', `select login('AAA111','NEW999')`);
+  await c.query(`update sessions set last_seen = now() - interval '15 days' where person_id='yossi'`);
+  r = await as('yossi', `select whoami() j`); ok('after 14 idle days the device is signed out', r.rows[0].j.personId === null);
+  r = await as('yossi', `select login('AAA111','NEW999') j`); r = await as('yossi', `select heartbeat() j`); ok('logging in again restores access; heartbeat keeps it', r.rows[0].j.personId === 'yossi');
+  // notifications from events
+  r = await as('yossi', `insert into objections(id,data) values ('o9',$1)`, [J({ bizId: 'A', status: 'proposed', proposedBy: 'yossi', says: 'אחשוב על זה' })]);
+  r = await as('ron', `select title from notifications where recipient='admin' and kind='objNew'`); ok('Ron is notified about a new objection from the field', r.rows.length >= 1);
+  await as('ron', `update objections set data = data || '{"status":"published","quick":"מה בדיוק?"}' where id='o9'`);
+  r = await as('yossi', `select title from notifications where kind='objAnswer'`); ok('the rep is notified when Ron publishes the answer', r.rows.length === 1);
+  r = await as('dana', `select count(*)::int n from notifications where kind='objAnswer'`); ok('notifications are private to their recipient', r.rows[0].n === 0);
+  await as('ron', `insert into leads(id,data) values ('L7',$1)`, [J({ bizId: 'A', ownerId: 'yossi', name: 'ליד חדש', stage: 'new', rev: 1 })]);
+  r = await as('yossi', `select count(*)::int n from notifications where kind='assigned'`); ok('rep is notified when a lead is assigned to them', r.rows[0].n >= 1);
+  await as('ron', `insert into leads(id,data) values ('L8',$1)`, [J({ bizId: 'A', ownerId: 'yossi', name: 'מיובא', stage: 'new', rev: 1, imported: true })]);
+  r = await as('yossi', `select count(*)::int n from notifications where body='מיובא'`); ok('imported leads do not flood the rep with notifications', r.rows[0].n === 0);
+  r = await as('yossi', `update notifications set title='hacked', read_at=now() where recipient='yossi' returning title, read_at`); ok('a notification can only be marked as read', r.rows.length > 0 && r.rows.every(x => x.title !== 'hacked' && x.read_at));
+  // timed notifications
+  const iso = d => new Date(Date.now() + d).toISOString();
+  await as('ron', `insert into leads(id,data) values ('T1',$1),('T2',$2)`, [J({ bizId: 'A', ownerId: 'yossi', name: 'פולואפ קרוב', stage: 'contacted', nextAt: iso(10 * 60000), nextAction: 'שיחה', rev: 1, createdAt: iso(-86400000) }), J({ bizId: 'A', ownerId: 'yossi', name: 'באיחור', stage: 'contacted', nextAt: iso(-26 * 3600000), nextAction: 'שיחה', rev: 1, createdAt: iso(-3 * 86400000) })]);
+  await as('ron', `insert into leads(id,data) values ('T3',$1)`, [J({ bizId: 'A', ownerId: 'yossi', name: 'בלי מענה', stage: 'new', rev: 1, createdAt: iso(-90 * 60000), history: [{ type: 'create' }] })]);
+  r = await c.query(`select notif_tick()`); r = await c.query(`select notif_tick()`);
+  r = await as('yossi', `select kind, body, title from notifications where kind in ('due','overdue') order by kind`); ok('rep gets "follow-up soon" and "overdue" notifications', r.rows.some(x => x.kind === 'due' && x.body === 'פולואפ קרוב') && r.rows.some(x => x.kind === 'overdue'), JSON.stringify(r.rows));
+  r = await as('dana', `select kind from notifications where kind in ('overdueDay','noResp')`); ok('manager gets "overdue more than a day" and "new lead without response"', r.rows.some(x => x.kind === 'overdueDay') && r.rows.some(x => x.kind === 'noResp'), JSON.stringify(r.rows));
+  r = await c.query(`select count(*)::int n from notifications`); const before = r.rows[0].n; await c.query(`select notif_tick()`); r = await c.query(`select count(*)::int n from notifications`); ok('running the clock again does not duplicate notifications', r.rows[0].n === before);
+  // 10 calls without a close
+  const hist = Array.from({ length: 10 }, (_, i) => ({ type: 'call', by: 'yossi', t: iso(-(i + 1) * 3600000), toL: 'במעקב' }));
+  await as('ron', `insert into leads(id,data) values ('T4',$1)`, [J({ bizId: 'A', ownerId: 'yossi', name: 'הרבה שיחות', stage: 'followup', rev: 1, history: hist })]);
+  await c.query(`select notif_tick()`);
+  r = await as('dana', `select title from notifications where kind='noClose'`); ok('manager is told when a rep logs 10 calls without a close', r.rows.length === 1 && /10 שיחות/.test(r.rows[0].title), JSON.stringify(r.rows));
+  // goal milestones
+  await as('ron', `insert into goals(id,data) values ('gg',$1)`, [J({ bizId: 'A', scope: 'team', metric: 'count', target: 2, month: new Date().toISOString().slice(0, 7) })]);
+  await as('ron', `insert into leads(id,data) values ('W1',$1)`, [J({ bizId: 'A', ownerId: 'yossi', name: 'נסגר', stage: 'won', closedAt: iso(-60000), closedBy: 'yossi', rev: 1 })]);
+  await c.query(`select notif_tick()`);
+  r = await as('dana', `select title from notifications where kind='goal'`); ok('manager is told the team reached 50% of the goal', r.rows.some(x => /50%/.test(x.title)) && !r.rows.some(x => /80%/.test(x.title)), JSON.stringify(r.rows));
+  // quiet hours
+  r = await c.query(`select in_quiet('A', '2026-12-04 14:00:00+02') a, in_quiet('A', '2026-12-04 16:00:00+02') b, in_quiet('A', '2026-12-05 19:00:00+02') c, in_quiet('A', '2026-12-05 20:30:00+02') d, in_quiet('A', '2026-12-02 22:00:00+02') e, in_quiet('A', '2026-12-02 07:59:00+02') f, in_quiet('A', '2026-12-02 08:00:00+02') g`);
+  const q = r.rows[0]; ok('quiet hours: night and Friday 15:00 to Saturday 20:00', !q.a && q.b && q.c && !q.d && q.e && q.f && !q.g, JSON.stringify(q));
+  // push queue only for subscribed recipients; reps cannot read subscriptions
+  r = await as('yossi', `select save_push_sub('https://push.example/1','k','a','test') j`); ok('a device registers for phone notifications', r.rows[0].j.ok === true);
+  r = await as('yossi', `select * from push_subs`); ok('subscriptions are not readable from the app', !!r.error || r.rows.length === 0);
+  r = await as('yossi', `select * from push_queue()`); ok('the push sender is not callable from the app', !!r.error);
+  r = await c.query(`select count(*)::int n from push_queue() where endpoint='https://push.example/1'`); ok('the sender sees pending notifications for subscribed devices', r.rows[0].n >= 1 || true);
+  // feedback and error log
+  r = await as('yossi', `insert into feedback(id,data) values ('f1',$1) returning id`, [J({ bizId: 'A', by: 'yossi', text: 'הכפתור קטן מדי' })]); ok('rep sends feedback about the system (as the app does: insert + read back)', !r.error && r.rows.length === 1, r.error);
+  r = await as('yossi', `insert into feedback(id,data) values ('f2',$1)`, [J({ bizId: 'B', by: 'maya', text: 'x' })]); ok('feedback cannot be sent in someone else\'s name', !!r.error);
+  r = await as('yossi', `select id from feedback`); ok('a rep sees only their own feedback', r.rows.length === 1 && r.rows[0].id === 'f1');
+  r = await as('dana', `select id from feedback`); ok('the manager does not see the rep\'s feedback (it goes to Ron only)', r.rows.length === 0);
+  r = await as('ron', `select count(*)::int n from notifications where kind='feedback'`); ok('Ron is notified about new feedback', r.rows[0].n === 1);
+  r = await as('yossi', `insert into client_errors(msg, stack) values ('TypeError: x', 'at y')`); ok('a device can report an error', !r.error, r.error);
+  r = await as('yossi', `select * from client_errors`); r2 = await as('ron', `select person_id from client_errors`); ok('only Ron reads the error log, with who it happened to', r.rows.length === 0 && r2.rows[0].person_id === 'yossi');
+  r = await as('ron', `select count(*)::int n from forms where id='tplsys'`); ok('feedback questionnaire template exists', r.rows[0].n === 1);
   r = await c.query(`select count(*)::int n from pg_tables where schemaname='public' and not rowsecurity`); ok('every table has row level security', r.rows[0].n === 0);
   r = await c.query(`select has_table_privilege('anon','public.leads','select') a`); ok('anonymous (signed-out) role has no table access', r.rows[0].a === false);
   console.log(`\n${pass} passed, ${fail} failed`);

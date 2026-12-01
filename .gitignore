@@ -1,3 +1,4 @@
 node_modules/
 test/*.png
 test/*-results.json
+test/results.json

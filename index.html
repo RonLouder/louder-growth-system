@@ -234,6 +234,10 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--ink);outline-off
 .codein{direction:ltr;text-align:right;letter-spacing:.12em;text-transform:uppercase;font-variant-numeric:tabular-nums}
 .codein::placeholder{letter-spacing:0;text-transform:none}
 .loginbox .seg button{flex:1}
+/* bell */
+.bell{position:relative;flex:none}
+.bellcount{position:absolute;top:4px;inset-inline-end:2px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--red);color:#fff;font-size:11px;font-weight:700;line-height:18px;text-align:center;font-variant-numeric:tabular-nums}
+.banner button[data-act2]{background:var(--amber);color:#fff}
 
 </style>
 </head>
@@ -293,7 +297,7 @@ const fmtPct = v => (Math.round(v * 10) / 10).toLocaleString('he-IL') + '%';
 
 /* ================= data store ================= */
 /* Server mode = Supabase (window.LGS_CONFIG). Preview mode = this browser only (no config). */
-const COLS = ['biz', 'biz_codes', 'people', 'codes', 'leads', 'services', 'objections', 'forms', 'responses', 'goals', 'cycles', 'obs', 'notes'];
+const COLS = ['biz', 'biz_codes', 'people', 'codes', 'leads', 'services', 'objections', 'forms', 'responses', 'goals', 'cycles', 'obs', 'notes', 'feedback', 'admin_meta'];
 const CFG = window.LGS_CONFIG && window.LGS_CONFIG.url ? window.LGS_CONFIG : null;
 let sb = null;
 const Store = {
@@ -338,7 +342,7 @@ const Store = {
     }));
     this.channel.subscribe();
     clearInterval(this.poll);
-    const refresh = async () => { if (document.visibilityState !== 'visible') return; try { await this.loadRemote(); this.emit(); } catch { } };
+    const refresh = async () => { if (document.visibilityState !== 'visible') return; try { await this.loadRemote(); this.emit(); if (typeof Notifs !== 'undefined') Notifs.refresh(); } catch { } };
     this.poll = setInterval(refresh, 45000);
     document.addEventListener('visibilitychange', refresh);
   },
@@ -370,6 +374,38 @@ const Store = {
     this.emit();
     return id;
   },
+  /* read the newest copy, apply the change, save; if someone saved in between, start again from their version */
+  async mutate(col, id, fn) {
+    if (this.failNext) { this.failNext = false; await sleep(200); throw { code: 'unavailable', message: 'simulated' }; }
+    if (this.mode !== 'remote') {
+      const cur = this.data[col][id]; if (!cur) throw { code: 'invalid_argument' };
+      const next = fn(clone(cur)); next.rev = (cur.rev || 0) + 1; await sleep(120);
+      this.data[col][id] = { ...next, id }; this.persistLocal(); this.emit(); return this.data[col][id];
+    }
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const { data: rows, error: e1 } = await sb.from(col).select('id,data').eq('id', id);
+      if (e1) { const m = mapErr(e1); if (m.code === 'unavailable' && attempt < 4) { await sleep(600); continue; } throw m; }
+      if (!rows || !rows.length) { Auth.checkRevoked(); throw { code: 'invalid_argument', message: 'not visible' }; }
+      const cur = { ...rows[0].data, id };
+      const next = fn(clone(cur)); delete next.id; delete next._v; next.rev = (cur.rev || 0) + 1;
+      const { data, error } = await sb.from(col).update({ data: next }).eq('id', id).select('id');
+      if (error) { const m = mapErr(error); if ((m.code === 'stale' || m.code === 'unavailable') && attempt < 4) { await sleep(150 + Math.random() * 400); continue; } if (m.code === 'invalid_argument') Auth.checkRevoked(); throw m; }
+      if (!data || !data.length) { Auth.checkRevoked(); throw { code: 'invalid_argument', message: 'no row updated' }; }
+      this.data[col][id] = { ...next, id }; this.emit(); return this.data[col][id];
+    }
+    throw { code: 'unavailable', message: 'too many retries' };
+  },
+  async bulkInsert(col, docs) {
+    if (this.mode !== 'remote') { docs.forEach(d => { this.data[col][d.id] = { ...d }; }); this.persistLocal(); this.emit(); return docs.length; }
+    let n = 0;
+    for (let i = 0; i < docs.length; i += 200) {
+      const chunk = docs.slice(i, i + 200).map(d => { const x = { ...d }; delete x.id; return { id: d.id, data: x }; });
+      const { error } = await sb.from(col).insert(chunk);
+      if (error) throw { ...mapErr(error), done: n };
+      chunk.forEach(r => { this.data[col][r.id] = { ...r.data, id: r.id }; }); n += chunk.length;
+    }
+    this.emit(); return n;
+  },
   async del(col, id) {
     if (this.mode === 'remote') { const { error } = await sb.from(col).delete().eq('id', id); if (error) throw mapErr(error); }
     delete this.data[col][id]; if (this.mode === 'local') this.persistLocal();
@@ -381,6 +417,7 @@ function mapErr(e) {
   const c = String(e.code || ''), m = String(e.message || '');
   if (c === '42501' || /row-level security|permission denied/i.test(m)) return { code: 'invalid_argument', message: m };
   if (c === '23505') return { code: 'conflict', message: m };
+  if (c === '40001' || /stale_write/.test(m)) return { code: 'stale', message: m };
   if (c === 'PGRST301' || /JWT/i.test(m)) return { code: 'revoked', message: m };
   if (/already_submitted/.test(m)) return { code: 'submitted', message: m };
   return { code: 'unavailable', message: m };
@@ -392,6 +429,7 @@ function errText(e) {
   if (c === 'submitted') return 'השאלון כבר הוגש ולא ניתן לשנות אותו.';
   if (c === 'quota_exceeded') return 'נגמר המקום במסד הנתונים.';
   if (c === 'revoked') return 'פג תוקף הכניסה. היכנסו מחדש.';
+  if (c === 'stale') return 'מישהו אחר עדכן את אותה רשומה בדיוק עכשיו. נסו לשמור שוב.';
   return 'השמירה נכשלה, כנראה בגלל החיבור. מה שהקלדתם נשמר כאן — נסו שוב.';
 }
 
@@ -551,7 +589,7 @@ const ICON = {
   more: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>', dash: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
   phone: '<path d="M5 3h4l2 5-3 2a11 11 0 0 0 6 6l2-3 5 2v4a2 2 0 0 1-2 2A18 18 0 0 1 3 5a2 2 0 0 1 2-2z"/>', wa: '<path d="M4 20l1.3-4A8 8 0 1 1 8 18.7z"/><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1-1.6-2-1-1 .8a4 4 0 0 1-2.2-2.2l.8-1-1-2z"/>',
   copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>', close: '<path d="M6 6l12 12M18 6 6 18"/>',
-  up: '<path d="M12 19V5M5 12l7-7 7 7"/>', down: '<path d="M12 5v14M19 12l-7 7-7-7"/>', star: '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>'
+  up: '<path d="M12 19V5M5 12l7-7 7 7"/>', bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 21a2 2 0 0 0 4 0"/>', down: '<path d="M12 5v14M19 12l-7 7-7-7"/>', star: '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>'
 };
 const ico = (n, s = 20) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[n]}</svg>`;
 
@@ -598,21 +636,35 @@ function guard(btn, fn) {
   };
 }
 
+/* ================= error log: every device reports unexpected errors to Ron ================= */
+const Errors = {
+  sent: 0,
+  report(msg, stack) {
+    if (Store.mode !== 'remote' || !sb || this.sent >= 10) return; this.sent++;
+    try { sb.from('client_errors').insert({ msg: String(msg || '').slice(0, 500), stack: String(stack || '').slice(0, 2000), url: location.hash.slice(0, 200), ua: navigator.userAgent.slice(0, 300) }).then(() => { }, () => { }); } catch { }
+  }
+};
+window.addEventListener('error', e => Errors.report(e.message, e.error && e.error.stack));
+window.addEventListener('unhandledrejection', e => { const r = e.reason || {}; if (r && r.code && ['invalid_argument', 'stale', 'unavailable', 'conflict', 'revoked', 'client', 'submitted'].includes(r.code)) return; Errors.report(r.message || String(r), r.stack); });
+
 /* ================= sign-in ================= */
 const Auth = {
   async boot() {
     sb = window.supabase.createClient(CFG.url, CFG.anonKey, { auth: { persistSession: true, storageKey: 'lgs-auth', autoRefreshToken: true, detectSessionInUrl: true } });
     sb.auth.onAuthStateChange(ev => { if (ev === 'PASSWORD_RECOVERY') setTimeout(() => this.newPasswordSheet(), 50); });
     const { data } = await sb.auth.getSession();
-    if (data && data.session) await this.afterAuth();
+    if (data && data.session) { const ok = await this.afterAuth(); if (ok === 'mfa') { try { await this.mfaPrepare(); } catch { } } }
   },
   async afterAuth() {
-    const { data, error } = await sb.rpc('whoami');
+    const { data, error } = await sb.rpc('heartbeat');
     if (error || !data) { S.isOwner = false; S.ownPersonId = null; return false; }
+    S.mfaPending = !!data.adminMfa && !data.admin;
+    if (S.mfaPending) return 'mfa';
     S.isOwner = !!data.admin; S.ownPersonId = data.personId || null;
     if (!S.isOwner && !S.ownPersonId) return false;
     await Store.startLive(); S.authed = true; S.loginNotice = '';
     if (!S.isOwner) S.bizId = data.bizId;
+    if (typeof Notifs !== 'undefined') Notifs.start();
     return true;
   },
   async loginTeam(biz, code) {
@@ -628,25 +680,45 @@ const Auth = {
     const { error } = await sb.auth.signInWithPassword({ email, password: pw });
     if (error) throw /confirm/i.test(error.message) ? 'צריך לאשר את המייל לפני הכניסה הראשונה.' : 'מייל או סיסמה שגויים.';
     const ok = await this.afterAuth();
+    if (ok === 'mfa') return;
     if (!ok || !S.isOwner) { await sb.auth.signOut(); S.isOwner = false; throw 'החשבון הזה אינו מנהל המערכת.'; }
   },
   async logout() {
     try { const { data } = await sb.auth.getSession(); if (data.session && data.session.user.is_anonymous) await sb.rpc('logout'); } catch { }
     try { await sb.auth.signOut(); } catch { }
-    Store.stopLive(); S.isOwner = false; S.ownPersonId = null; S.authed = false; S.viewAs = null; S.bizId = null;
+    Store.stopLive(); if (typeof Notifs !== 'undefined') Notifs.stop(); S.isOwner = false; S.ownPersonId = null; S.authed = false; S.viewAs = null; S.bizId = null; S.mfaPending = false; S.mfa = null;
     location.hash = ''; render();
   },
   async checkRevoked() {
     if (Store.mode !== 'remote' || !S.authed) return;
     try {
-      const { data, error } = await sb.rpc('whoami'); if (error) return;
+      const { data, error } = await sb.rpc('heartbeat'); if (error) return;
       if (!data || (!data.admin && !data.personId)) {
         S.sheets.slice().forEach(x => x.close());
-        Store.stopLive(); S.isOwner = false; S.ownPersonId = null; S.authed = false;
+        Store.stopLive(); if (typeof Notifs !== 'undefined') Notifs.stop(); S.isOwner = false; S.ownPersonId = null; S.authed = false;
         S.loginNotice = 'הכניסה שלך הסתיימה — ייתכן שהקוד הוחלף או שהגישה בוטלה. היכנסו עם הקוד העדכני.';
         render();
       }
     } catch { }
+  },
+  /* second step for the system manager: a 6-digit code from an authenticator app */
+  async mfaPrepare() {
+    const { data, error } = await sb.auth.mfa.listFactors();
+    if (error) throw 'לא ניתן לבדוק את אמצעי האימות כרגע. נסו שוב.';
+    const all = (data && data.all) || [];
+    const verified = all.find(f => f.factor_type === 'totp' && f.status === 'verified');
+    if (verified) { S.mfa = { mode: 'challenge', factorId: verified.id }; return; }
+    for (const f of all.filter(f => f.factor_type === 'totp' && f.status !== 'verified')) { try { await sb.auth.mfa.unenroll({ factorId: f.id }); } catch { } }
+    const r = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Louder ' + new Date().toISOString().slice(0, 16) });
+    if (r.error) throw 'לא ניתן להתחיל את ההגדרה כרגע. נסו שוב.';
+    S.mfa = { mode: 'enroll', factorId: r.data.id, qr: r.data.totp.qr_code, secret: r.data.totp.secret, uri: r.data.totp.uri };
+  },
+  async mfaVerify(code) {
+    const { error } = await sb.auth.mfa.challengeAndVerify({ factorId: S.mfa.factorId, code: String(code).replace(/\D/g, '') });
+    if (error) throw 'הקוד לא נכון או שפג תוקפו. הקלידו את הקוד שמופיע עכשיו באפליקציה.';
+    const ok = await this.afterAuth();
+    if (ok !== true || !S.isOwner) throw 'האימות הצליח, אבל החשבון לא קיבל הרשאות מנהל. פנו אליי.';
+    S.mfa = null; S.mfaPending = false;
   },
   async resetPassword(email) {
     const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
@@ -687,18 +759,49 @@ function bindLogin() {
     fa.onsubmit = async e => {
       e.preventDefault(); const btn = fa.querySelector('[type=submit]'); if (btn.disabled) return;
       btn.disabled = true; btn.textContent = 'מתחבר…'; err('');
-      try { await Auth.loginAdmin($('#lgEmail').value.trim(), $('#lgPw').value); location.hash = ''; render(); }
+      try { await Auth.loginAdmin($('#lgEmail').value.trim(), $('#lgPw').value); if (S.mfaPending) await Auth.mfaPrepare(); location.hash = ''; render(); }
       catch (x) { err(typeof x === 'string' ? x : 'הכניסה נכשלה.'); btn.disabled = false; btn.textContent = 'כניסה'; }
     };
     $('#lgReset').onclick = async () => { const em = $('#lgEmail').value.trim(); if (!em) { err('הזינו את המייל ואז לחצו שוב.'); return; } try { await Auth.resetPassword(em); err(''); toast('נשלח מייל לאיפוס סיסמה'); } catch (x) { err(x); } };
   }
 }
 
+function viewMfa() {
+  const m = S.mfa || {};
+  return `<div class="loginwrap"><div class="card stack loginbox">
+    <img src="${LOGO}" alt="LOUDER" class="loginlogo">
+    <h1 class="logintitle">אימות מנהל המערכת</h1>
+    ${m.mode === 'enroll' ? `<p class="small" style="margin:0"><b>הגדרה חד־פעמית.</b> פתחו בטלפון אפליקציית אימות (Google Authenticator, Microsoft Authenticator, או "סיסמאות" באייפון) וסרקו את הקוד:</p>
+      <img src="${esc(m.qr)}" alt="קוד QR לאפליקציית האימות" style="width:200px;height:200px;align-self:center;background:#fff;border-radius:8px;padding:6px">
+      <details><summary class="small" style="cursor:pointer">אי אפשר לסרוק? (למשל כשנכנסים מהטלפון עצמו)</summary><div class="stack small" style="margin-top:8px"><a class="btn sm" href="${esc(m.uri)}">פתיחה באפליקציית האימות</a><span>או הקלידו ידנית את המפתח:</span><code class="ltr" style="word-break:break-all">${esc(m.secret)}</code></div></details>
+      <p class="small muted" style="margin:0">אחרי הסריקה יופיע באפליקציה קוד בן 6 ספרות שמתחלף כל 30 שניות.</p>`
+    : m.mode === 'challenge' ? `<p class="small" style="margin:0">הקלידו את הקוד בן 6 הספרות שמופיע עכשיו באפליקציית האימות שלכם.</p>` : `<p class="small muted">טוען…</p>`}
+    <form class="stack" id="mfaForm">${fld('קוד מהאפליקציה', `<input type="text" id="mfaCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" class="codein" placeholder="000000">`)}
+      <div id="mfaErr" class="err" role="alert"></div>
+      <button class="btn primary" type="submit">אישור</button>
+      <button class="btn ghost sm" type="button" data-logout>ביטול ויציאה</button></form>
+    <p class="small muted" style="margin:0">איבדתם את הטלפון? ב־Supabase, תחת Authentication ← Users ← המשתמש שלכם, אפשר למחוק את אמצעי האימות ולהגדיר מחדש.</p>
+  </div></div>`;
+}
+function bindMfa() {
+  $$('[data-logout]').forEach(b => b.onclick = () => Auth.logout());
+  if (!S.mfa) { Auth.mfaPrepare().then(render, e => { const x = $('#mfaErr'); if (x) x.textContent = typeof e === 'string' ? e : 'שגיאה. נסו שוב.'; }); }
+  const f = $('#mfaForm'); if (!f) return;
+  const inp = $('#mfaCode'); if (inp && window.innerWidth > 760) inp.focus();
+  f.onsubmit = async e => {
+    e.preventDefault(); const btn = f.querySelector('[type=submit]'); if (btn.disabled) return;
+    const code = inp.value.trim(); if (!/^\d{6}$/.test(code)) { $('#mfaErr').textContent = 'הקוד צריך להיות 6 ספרות.'; return; }
+    btn.disabled = true; btn.textContent = 'בודק…';
+    try { await Auth.mfaVerify(code); location.hash = ''; render(); }
+    catch (x) { $('#mfaErr').textContent = typeof x === 'string' ? x : 'האימות נכשל.'; btn.disabled = false; btn.textContent = 'אישור'; inp.select(); }
+  };
+}
+
 /* ================= navigation ================= */
 function navFor(c) {
   if (c.admin) return {
     tabs: [['businesses', 'העסקים', 'home'], ['leads', 'פניות', 'leads'], ['objections', 'התנגדויות', 'obj'], ['more', 'עוד', 'more']],
-    side: [['businesses', 'העסקים שלי'], ['sec', 'העסק הפעיל'], ['dash', 'לוח העסק'], ['leads', 'פניות'], ['objections', 'התנגדויות ותשובות'], ['goals', 'יעדים חודשיים'], ['cycles', 'מחזורי שיפור'], ['forms', 'שאלונים'], ['services', 'שירותים ומוצרים'], ['team', 'צוות'], ['biz', 'כרטיס העסק'], ['sec', 'כללי'], ['templates', 'תבניות כלליות']]
+    side: [['businesses', 'העסקים שלי'], ['sec', 'העסק הפעיל'], ['dash', 'לוח העסק'], ['leads', 'פניות'], ['objections', 'התנגדויות ותשובות'], ['goals', 'יעדים חודשיים'], ['cycles', 'מחזורי שיפור'], ['forms', 'שאלונים'], ['services', 'שירותים ומוצרים'], ['team', 'צוות'], ['biz', 'כרטיס העסק'], ['sec', 'כללי'], ['templates', 'תבניות כלליות'], ['feedbackinbox', 'משוב מהשטח'], ['errors', 'יומן תקלות']]
   };
   if (c.role === 'manager') return {
     tabs: [['dash', 'לוח', 'dash'], ['leads', 'פניות', 'leads'], ['objections', 'התנגדויות', 'obj'], ['more', 'עוד', 'more']],
@@ -709,7 +812,7 @@ function navFor(c) {
     side: [['today', 'היום שלי'], ['leads', 'הפניות שלי'], ['objections', 'התנגדויות ותשובות'], ['services', 'שירותים'], ['forms', 'שאלונים'], ['feedback', 'משוב ומשימות'], ['goals', 'היעד שלי'], ['profile', 'פרופיל אישי']]
   };
 }
-const SCREEN_TITLES = { businesses: 'העסקים שלי', dash: 'לוח העסק', today: 'היום שלי', leads: 'פניות', lead: 'כרטיס פנייה', objections: 'התנגדויות ותשובות', services: 'שירותים ומוצרים', forms: 'שאלונים', goals: 'יעדים חודשיים', cycles: 'מחזורי שיפור', cycle: 'מחזור שיפור', team: 'צוות', biz: 'כרטיס העסק', profile: 'פרופיל אישי', feedback: 'משוב ומשימות', more: 'עוד', templates: 'תבניות כלליות', join: 'הצטרפות' };
+const SCREEN_TITLES = { businesses: 'העסקים שלי', dash: 'לוח העסק', today: 'היום שלי', leads: 'פניות', lead: 'כרטיס פנייה', objections: 'התנגדויות ותשובות', services: 'שירותים ומוצרים', forms: 'שאלונים', goals: 'יעדים חודשיים', cycles: 'מחזורי שיפור', cycle: 'מחזור שיפור', team: 'צוות', biz: 'כרטיס העסק', profile: 'פרופיל אישי', feedback: 'משוב ומשימות', more: 'עוד', templates: 'תבניות כלליות', join: 'הצטרפות', errors: 'יומן תקלות', feedbackinbox: 'משוב מהשטח' };
 const homeOf = c => c.admin ? 'businesses' : c.role === 'manager' ? 'dash' : c.role === 'rep' ? 'today' : 'join';
 function go(r) { if (location.hash !== '#' + r) location.hash = r; else render(); }
 function parseRoute() {
@@ -725,7 +828,7 @@ function render() {
   resolveIdentity();
   const c = ctx(); const r = parseRoute(); S.route = r.name;
   const app = $('#app');
-  if (c.role === 'guest') { app.innerHTML = viewLogin(); bindLogin(); document.title = 'Louder Growth System'; return; }
+  if (c.role === 'guest') { if (S.mfaPending) { app.innerHTML = viewMfa(); bindMfa(); } else { app.innerHTML = viewLogin(); bindLogin(); } document.title = 'Louder Growth System'; return; }
   if (c.admin && !S.bizId) { const first = Store.all('biz').filter(b => b.status !== 'ended').sort((a, b) => (a.createdAt || '').localeCompare(b.createdAt || ''))[0]; if (first) S.bizId = first.id; }
   let html;
   try { html = (VIEWS[r.name] || VIEWS[homeOf(c)])(c, r); } catch (e) { console.error(e); html = `<div class="notice red">שגיאה בהצגת המסך. רעננו את העמוד.</div>`; }
@@ -741,14 +844,16 @@ function shell(c, r, inner) {
   const viewBanner = c.viewing ? `<div class="banner"><span>צפייה כ<b>${esc(c.person.name)}</b> · ${esc(roleLabel(c.role))} · ${esc(b ? b.name : '')}</span><button id="exitView">חזרה לתצוגת מנהל</button></div>` : '';
   const stale = Store.stale ? `<div class="banner warn">לא ניתן להגיע לנתונים כרגע. מה שמוצג עשוי להיות לא מעודכן.</div>` : '';
   const local = Store.mode === 'local' ? `<div class="banner warn">מצב תצוגה מקדימה: הנתונים נשמרים רק בדפדפן הזה.</div>` : '';
-  return `${viewBanner}${stale}${local}<div class="shell">
+  const bAge = c.admin && !c.viewing && Store.mode === 'remote' && Store.ready ? backupAgeDays() : -1;
+  const backupBanner = c.admin && !c.viewing && Store.mode === 'remote' && (bAge === null || bAge >= 7) ? `<div class="banner warn"><span>${bAge === null ? 'עוד לא נעשה גיבוי למערכת.' : `עברו ${bAge} ימים מהגיבוי האחרון.`}</span><button data-act2="backup">גיבוי מלא עכשיו</button></div>` : '';
+  return `${viewBanner}${stale}${local}${backupBanner}<div class="shell">
   <aside class="side" aria-label="ניווט">
     <div class="brandline"><img class="logo" src="${LOGO}" alt="LOUDER"><span class="appname">Louder Growth System</span></div>
     <nav class="nav">${nav.side.map(([k, l]) => k === 'sec' ? `<div class="sec">${esc(l)}</div>` : `<a href="#${k}" class="${cur === k ? 'on' : ''}">${esc(l)}</a>`).join('')}</nav>
     <div class="who">${c.admin ? esc(ADMIN_NAME) + ' · מנהל המערכת' : c.person ? esc(c.person.name) + ' · ' + esc(roleLabel(c.role)) : ''}${Store.mode === 'remote' && !c.viewing ? `<button class="btn sm ghost" data-logout style="margin-top:6px;padding:0">יציאה</button>` : ''}</div>
   </aside>
   <div class="main">
-    <header class="top"><img class="mlogo" src="${LOGO}" alt="LOUDER"><div class="titles"><div class="biz">${esc(bizTitle)}</div><div class="screen">${esc(SCREEN_TITLES[r.name] || '')}</div></div>${r.name !== 'businesses' && r.name !== 'templates' ? switcher : ''}</header>
+    <header class="top"><img class="mlogo" src="${LOGO}" alt="LOUDER"><div class="titles"><div class="biz">${esc(bizTitle)}</div><div class="screen">${esc(SCREEN_TITLES[r.name] || '')}</div></div>${r.name !== 'businesses' && r.name !== 'templates' ? switcher : ''}${c.viewing ? '' : bellHTML()}</header>
     <main class="content" id="main">${inner}</main>
   </div></div>
   <nav class="tabs" aria-label="ניווט ראשי">${nav.tabs.map(([k, l, i]) => `<a href="#${k}" class="${cur === k || (k === 'more' && !nav.tabs.some(t => t[0] === cur)) ? 'on' : ''}">${ico(i, 22)}<span>${esc(l)}</span></a>`).join('')}</nav>`;
@@ -757,6 +862,9 @@ function bindMain(c, r) {
   const sw = $('#bizSwitch'); if (sw) sw.onchange = () => { S.bizId = sw.value; try { localStorage.setItem('lgs-biz', S.bizId); } catch { } S.filters = {}; render(); };
   const ex = $('#exitView'); if (ex) ex.onclick = () => { S.viewAs = null; go('businesses'); };
   $$('[data-logout]').forEach(b => b.onclick = () => Auth.logout());
+  $$('[data-act2="backup"]').forEach(b => b.onclick = () => ACTIONS.backup({}, b));
+  const jf = $('#jumpForm'); if (jf) jf.onsubmit = e => { e.preventDefault(); ACTIONS.jumpBiz(); };
+  updateBell();
   const main = $('#main');
   main.onclick = e => {
     const link = e.target.closest('a'); if (link && !link.dataset.act) return;
@@ -814,7 +922,7 @@ function viewLogin() {
 VIEWS.businesses = c => {
   if (!c.admin) return VIEWS[homeOf(c)](c);
   const all = Store.all('biz').sort((a, b) => (a.status === 'ended') - (b.status === 'ended') || a.name.localeCompare(b.name, 'he'));
-  const head = `<div class="spread"><form class="row" id="jumpForm" style="gap:6px"><input type="text" id="jumpCode" placeholder="מעבר לעסק לפי קוד" aria-label="מעבר לעסק לפי קוד" class="codein" style="width:190px" maxlength="12"><button class="btn sm" data-act="jumpBiz">מעבר</button></form><button class="btn primary" data-act="newBiz">פתיחת עסק</button></div>
+  const head = `<div class="spread"><form class="row" id="jumpForm" style="gap:6px"><input type="text" id="jumpCode" placeholder="מעבר לעסק לפי קוד" aria-label="מעבר לעסק לפי קוד" class="codein" style="width:190px" maxlength="12"><button class="btn sm" data-act="jumpBiz">מעבר</button></form><div class="row"><button class="btn" data-act="backup">גיבוי מלא</button><button class="btn primary" data-act="newBiz">פתיחת עסק</button></div></div>
   <p class="muted small" style="margin:-6px 0 0">${all.length ? `${all.filter(b => b.status === 'active').length} עסקים בליווי פעיל` : ''}</p>`;
   if (!all.length) return head + `<div class="empty"><strong>עדיין לא נפתח עסק</strong>פתחו סביבת עבודה ראשונה עם שם עסק ואיש קשר בלבד. את השאר משלימים בהמשך.</div>`;
   const rows = all.map(b => {
@@ -855,7 +963,7 @@ VIEWS.dash = c => {
     <div class="card stat"><b>${leads.filter(isOpen).length}</b><span>פניות פתוחות</span></div>
     <div class="card stat"><b style="color:${overdue.length ? 'var(--red)' : 'inherit'}">${overdue.length}</b><span>${overdue.length ? `<button class="linknum" data-act="overdueOf" data-id="${b.id}">פניות באיחור — הצגה</button>` : 'פניות באיחור'}</span></div>
     <div class="card stat"><b>${wonM.length}</b><span>עסקאות שנסגרו ב${esc(monthLabel(m))}</span></div></div>
-    <div class="card stack"><div class="spread"><h2>יעד הצוות · ${esc(monthLabel(m))}</h2>${c.admin ? `<button class="btn sm" data-act="go" data-to="goals">ניהול יעדים</button>` : '<span class="chip plain">לקריאה בלבד</span>'}</div>${teamGoal ? goalBlock(teamGoal) : '<p class="muted" style="margin:0">טרם הוגדר יעד</p>'}</div>
+    <div class="card stack"><div class="spread"><h2>יעד הצוות · ${esc(monthLabel(m))}</h2>${c.admin || c.role === 'manager' ? `<button class="btn sm" data-act="go" data-to="goals">ניהול יעדים</button>` : '<span class="chip plain">לקריאה בלבד</span>'}</div>${teamGoal ? goalBlock(teamGoal) : '<p class="muted" style="margin:0">טרם הוגדר יעד</p>'}</div>
     <div class="sect-h"><h2>ביצועי הצוות החודש</h2></div>
     ${people.length ? `<div class="tablewrap"><table><thead><tr><th>שם</th><th>פתוחות</th><th>באיחור</th><th>נסגרו</th><th>שווי</th></tr></thead><tbody>${perRep}</tbody></table></div>` : `<div class="empty">עדיין אין אנשי צוות. ${c.admin || c.role === 'manager' ? 'הוסיפו נציגים במסך הצוות.' : ''}</div>`}
     <div class="grid2">
@@ -899,7 +1007,7 @@ VIEWS.leads = c => {
   S.queue = arr.filter(isOpen).map(l => l.id);
   const people = bizPeople(b.id), svcs = Store.all('services').filter(s => s.bizId === b.id);
   const team = c.role !== 'rep';
-  return `<div class="spread"><span class="muted">${arr.length} פניות</span><div class="row">${team ? `<button class="btn" data-act="exportLeads">ייצוא לאקסל</button>` : ''}<button class="btn primary" data-act="newLead">פנייה חדשה</button></div></div>
+  return `<div class="spread"><span class="muted">${arr.length} פניות</span><div class="row">${team ? `<button class="btn" data-act="importLeads">ייבוא מאקסל</button><button class="btn" data-act="exportLeads">ייצוא לאקסל</button>` : ''}<button class="btn primary" data-act="newLead">פנייה חדשה</button></div></div>
   <div class="filters" role="search">
     <input type="search" placeholder="חיפוש שם, טלפון או מייל" value="${esc(f.q || '')}" data-input="fq" aria-label="חיפוש">
     ${team ? `<select data-change="fowner" aria-label="נציג"><option value="">כל הנציגים</option>${people.map(p => opt(p.id, p.name, f.owner)).join('')}</select>` : ''}
@@ -926,6 +1034,7 @@ VIEWS.lead = (c, r) => {
       case 'reassign': return `<b>${by}</b> העביר/ה מ${esc(personName(h.from))} ל${esc(personName(h.to))}`;
       case 'reopen': return `<b>${by}</b> פתח/ה מחדש את הפנייה${h.text ? ' · ' + esc(h.text) : ''}`;
       case 'file': return `<b>${by}</b> צירף/ה קובץ: ${esc(h.text)}`;
+      case 'import': return `<b>${by}</b> ייבא/ה את הפנייה מקובץ`;
       case 'edit': return `<b>${by}</b> עדכן/ה פרטים${h.text ? ': ' + esc(h.text) : ''}`;
       case 'amount': return `<b>${by}</b> תיקן/ה סכום עסקה: ${moneyH(h.from, b.currency)} ← ${moneyH(h.to, b.currency)}`;
       default: return esc(h.text || '');
@@ -1022,6 +1131,7 @@ function goalBlock(g) {
     <div class="goalnums"><div><b>${f(k.target)}</b><span>יעד</span></div><div><b>${f(k.value)}</b><span>ביצוע בפועל</span></div><div><b>${f(k.remaining)}</b><span>יתרה להשלמה</span></div><div><b class="num">${fmtPct(k.pct)}</b><span>השגה</span></div></div>
     <div class="meter ${k.pct >= 100 ? 'done' : ''}"><i style="width:${Math.min(100, k.pct)}%"></i></div>
     ${k.ext ? `<div class="small muted">מקור: ${esc(g.extSource || 'חיצוני')} · עודכן ${esc(fmtDT(g.extAt))}</div>` : ''}
+    ${(g.history || []).length > 1 && ctx().role !== 'rep' ? `<details><summary class="small" style="cursor:pointer">היסטוריית שינויים (${g.history.length})</summary><div class="small muted stack" style="gap:2px;margin-top:6px">${g.history.slice().reverse().map(h => `<span>${esc(fmtDT(h.at))} · ${esc(personName(h.by))} · יעד ${h.metric === 'value' ? esc(money(h.target, b.currency)) : esc(h.target)}${h.archived ? ' · אורכב' : ''}</span>`).join('')}</div></details>` : ''}
     ${k.missing.length ? `<div class="notice amber">נתון חלקי: ל-${k.missing.length} עסקאות חסר סכום. ${k.missing.map(l => `<button class="linknum" data-act="openLead" data-id="${l.id}">${esc(l.name)}</button>`).join(' · ')}</div>` : ''}
   </div>`;
 }
@@ -1034,8 +1144,8 @@ VIEWS.goals = c => {
   const shown = gs.filter(g => g.month === m);
   const months = [...new Set([thisMonth(b.tz), ...gs.map(g => g.month)])].sort().reverse();
   const ts = topServices(b.id, m);
-  return `<div class="spread"><select data-change="gmonth" style="width:auto" aria-label="חודש">${months.map(x => opt(x, monthLabel(x), m)).join('')}</select>${c.admin ? `<button class="btn primary" data-act="editGoal">יעד חדש</button>` : '<span class="chip plain">היעדים נקבעים על ידי רון · לקריאה בלבד</span>'}</div>
-  ${shown.length ? shown.map(g => `<div class="card stack"><div class="spread"><h2>${g.scope === 'team' ? 'יעד הצוות' : 'יעד אישי · ' + esc(personName(g.repId))} <span class="muted small">· ${g.metric === 'value' ? 'שווי עסקאות שנסגרו' : 'מספר עסקאות שנסגרו'}</span></h2>${c.admin ? `<div class="row"><button class="btn sm" data-act="editGoal" data-id="${g.id}">עריכה</button>${g.source === 'external' ? `<button class="btn sm" data-act="extGoal" data-id="${g.id}">עדכון ביצוע</button>` : ''}</div>` : ''}</div>${goalBlock(g)}</div>`).join('') : `<div class="empty"><strong>טרם הוגדר יעד</strong>${c.admin ? 'הגדירו יעד צוות או יעד אישי לחודש הזה.' : ''}</div>`}
+  return `<div class="spread"><select data-change="gmonth" style="width:auto" aria-label="חודש">${months.map(x => opt(x, monthLabel(x), m)).join('')}</select>${c.admin || c.role === 'manager' ? `<button class="btn primary" data-act="editGoal">יעד חדש</button>` : '<span class="chip plain">לקריאה בלבד</span>'}</div>
+  ${shown.length ? shown.map(g => `<div class="card stack"><div class="spread"><h2>${g.scope === 'team' ? 'יעד הצוות' : 'יעד אישי · ' + esc(personName(g.repId))} <span class="muted small">· ${g.metric === 'value' ? 'שווי עסקאות שנסגרו' : 'מספר עסקאות שנסגרו'}</span></h2>${c.admin || c.role === 'manager' ? `<div class="row"><button class="btn sm" data-act="editGoal" data-id="${g.id}">עריכה</button>${g.source === 'external' ? `<button class="btn sm" data-act="extGoal" data-id="${g.id}">עדכון ביצוע</button>` : ''}</div>` : ''}</div>${goalBlock(g)}</div>`).join('') : `<div class="empty"><strong>טרם הוגדר יעד</strong>${c.admin || c.role === 'manager' ? 'הגדירו יעד צוות או יעד אישי לחודש הזה.' : ''}</div>`}
   ${c.role !== 'rep' ? `<div class="card stack"><h2>שירותים שהובילו ב${esc(monthLabel(m))}</h2>${ts.length ? `<ol style="margin:0;padding-inline-start:20px">${ts.map(x => `<li>${esc(x.s.name)} · <span class="num">${x.n}</span> עסקאות</li>`).join('')}</ol>` : '<p class="muted" style="margin:0">אין עסקאות סגורות עם שירות משויך בחודש הזה.</p>'}</div>` : ''}`;
 };
 
@@ -1122,6 +1232,7 @@ VIEWS.biz = c => {
   ${(b.statusHistory || []).length ? `<details><summary class="small">היסטוריית סטטוס</summary><div class="small muted">${b.statusHistory.map(h => `${esc(fmtDate(h.at))}: ${esc((BIZ_STATUS[h.status] || [h.status])[0])}`).join(' · ')}</div></details>` : ''}</div>
   <div class="card stack"><div class="spread"><h2>חומרי אבחון</h2>${c.admin ? `<button class="btn sm" data-act="editMat">בקשת חומר</button>` : ''}</div>
   ${mats.length ? `<div class="list">${mats.map(m => `<div class="item"><div class="body"><div class="spread"><span class="name">${esc(m.title)}</span><span class="chip ${MS[m.status][1]}">${MS[m.status][0]}</span></div><div class="meta">${m.owner ? `<span>אחראי: ${esc(m.owner)}</span>` : ''}${m.due ? `<span>עד ${esc(fmtDate(m.due + 'T12:00'))}</span>` : ''}</div>${(m.files || []).length ? filesList(m.files) : ''}</div>${canEdit ? `<button class="btn sm" data-act="editMat" data-id="${m.id}">${c.admin ? 'עדכון' : 'צירוף חומר'}</button>` : ''}</div>`).join('')}</div>` : '<p class="muted" style="margin:0">לא התבקשו חומרים.</p>'}</div>
+  ${c.admin ? `<div class="card stack"><div class="spread"><h2>כללי התראות</h2><button class="btn sm" data-act="notifRules" data-id="${b.id}">הגדרה</button></div><p class="small muted" style="margin:0">מה נשלח לנציגים, לבעל העסק ולך, ומתי. כרגע ${RULES.filter(([k]) => !((b.notifRules || {})[k] && b.notifRules[k].on === false)).length} מתוך ${RULES.length} כללים פעילים.</p></div>` : ''}
   ${c.admin ? `<div class="card stack"><div class="spread"><h2>שלבי מכירה וסיבות אובדן</h2><button class="btn sm" data-act="editStages" data-id="${b.id}">התאמה</button></div><p class="small muted" style="margin:0">${esc(stagesOf(b).map(s => s.label + ' (' + ({ open: 'פתוחה', won: 'נסגרה', lost: 'אבדה' })[s.kind] + ')').join(' · '))}</p><p class="small muted" style="margin:0">סיבות אובדן: ${esc((b.lossReasons || DEFAULT_LOSS).join(' · '))}</p></div>` : ''}`;
 };
 
@@ -1140,7 +1251,7 @@ VIEWS.templates = c => {
 VIEWS.more = c => {
   const items = navFor(c).side.filter(([k]) => k !== 'sec' && !navFor(c).tabs.some(t => t[0] === k));
   return `<div class="list">${items.map(([k, l]) => `<a class="item clickable" href="#${k}" style="text-decoration:none"><div class="body"><span class="name">${esc(l)}</span></div><span class="muted">‹</span></a>`).join('')}</div>
-  ${Store.mode === 'remote' && !c.viewing ? `<button class="btn" data-logout>יציאה מהמערכת</button>` : ''}<p class="small muted">Louder Growth System · ${c.admin ? esc(ADMIN_NAME) : c.person ? esc(c.person.name) : ''}</p>`;
+  <div class="row">${!c.admin ? `<button class="btn" data-act="sendFeedback">משוב על המערכת</button>` : ''}${Store.mode === 'remote' && !c.viewing ? `<button class="btn" data-bell>התראות</button><button class="btn" data-logout>יציאה מהמערכת</button>` : ''}</div><p class="small muted">Louder Growth System · ${c.admin ? esc(ADMIN_NAME) : c.person ? esc(c.person.name) : ''}</p>`;
 };
 
 /* ================= actions (all edits happen in sheets) ================= */
@@ -1366,10 +1477,15 @@ ACTIONS.editLead = d => {
       btn.onclick = guard(btn, async () => {
         const v = readLead(el); const err = el.querySelector('[data-err]');
         if (!v.name || (!v.phone && !v.email)) { err.textContent = 'נדרשים שם ודרך קשר אחת.'; return; }
-        const cur = Store.get('leads', l.id); const t = nowISO(); const hist = (cur.history || []).slice();
-        if (c.role !== 'rep' && v.ownerId && v.ownerId !== cur.ownerId) hist.push({ t, by: actorId(), type: 'reassign', from: cur.ownerId, to: v.ownerId }); else v.ownerId = cur.ownerId;
-        hist.push({ t, by: actorId(), type: 'edit' });
-        try { await Store.put('leads', l.id, { ...cur, ...v, history: hist, updatedAt: t, updatedBy: actorId(), rev: (cur.rev || 0) + 1 }); s.close(); toast('נשמר'); } catch (e) { err.textContent = errText(e); }
+        try {
+          await Store.mutate('leads', l.id, cur => {
+            const t = nowISO(); const hist = (cur.history || []).slice(); const w = { ...v };
+            if (c.role !== 'rep' && w.ownerId && w.ownerId !== cur.ownerId) hist.push({ t, by: actorId(), type: 'reassign', from: cur.ownerId, to: w.ownerId }); else w.ownerId = cur.ownerId;
+            hist.push({ t, by: actorId(), type: 'edit' });
+            return { ...cur, ...w, history: hist, updatedAt: t, updatedBy: actorId() };
+          });
+          s.close(); toast('נשמר');
+        } catch (e) { err.textContent = errText(e); }
       });
     }
   });
@@ -1405,10 +1521,10 @@ function openCallUpdate(id, queueName) {
     title: 'עדכון שיחה · ' + l.name, id: 'call-' + id, body: body(),
     foot: `<button class="btn ${nextId ? '' : 'primary'}" data-save>שמירה</button>${nextId ? `<button class="btn primary" data-savenext>שמירה והבא</button>` : ''}`,
     onMount: (el, api) => {
-      const sb = el.querySelector('.sb');
+      const sbx = el.querySelector('.sb');
       const sync = () => { dr.note = fv(el, 'note') ?? dr.note; dr.next = fv(el, 'next') ?? dr.next; const na = el.querySelector('[name=nextAt]'); if (na) dr.nextAt = na.value ? fromLocalInput(na.value) : ''; dr.amount = fv(el, 'amount') ?? dr.amount; dr.reason = fv(el, 'reason') ?? dr.reason; dr.reasonNote = fv(el, 'reasonNote') ?? dr.reasonNote; saveDraft(id, dr); };
-      sb.addEventListener('input', sync); sb.addEventListener('change', sync);
-      sb.addEventListener('click', e => {
+      sbx.addEventListener('input', sync); sbx.addEventListener('change', sync);
+      sbx.addEventListener('click', e => {
         const st = e.target.closest('[data-stage] button');
         if (st) { sync(); dr.stage = st.dataset.k; saveDraft(id, dr); $$('[data-stage] button', el).forEach(x => x.classList.toggle('on', x === st)); const k = kindOf(dr.stage); el.querySelector('[data-open-only]').className = k === 'open' ? 'stack' : 'hidden'; el.querySelector('[data-won-only]').className = k === 'won' ? 'stack' : 'hidden'; el.querySelector('[data-lost-only]').className = k === 'lost' ? 'stack' : 'hidden'; }
         const q = e.target.closest('[data-quick] button');
@@ -1421,31 +1537,32 @@ function openCallUpdate(id, queueName) {
         if (k === 'open' && (!dr.next || !dr.nextAt)) { err.textContent = 'בפנייה פתוחה צריך לקבוע פעולה הבאה ומועד.'; return; }
         if (k === 'won' && measuresValue(l.bizId) && !(Number(dr.amount) > 0)) { err.textContent = 'הזינו את סכום העסקה בפועל.'; return; }
         if (k === 'lost' && !dr.reason) { err.textContent = 'בחרו סיבת אובדן.'; return; }
-        let cur = Store.get('leads', id);
-        if ((cur.rev || 0) !== dr.baseRev) {
-          const ok = await askConfirm(`${personName(cur.updatedBy)} עדכן/ה את הפנייה ${fmtWhen(cur.updatedAt)}, אחרי שפתחת את העדכון. העדכון שלך יתווסף להיסטוריה וידרוס את הסטטוס והפעולה הבאה. להמשיך?`, 'שמירה בכל זאת');
-          if (!ok) return; cur = Store.get('leads', id);
-        }
-        const t = nowISO(); const prev = stageOf(cur); const to = stages.find(s => s.key === dr.stage);
-        const u = { ...cur, stage: dr.stage, updatedAt: t, updatedBy: actorId(), rev: (cur.rev || 0) + 1 };
-        if (dr.note) u.lastSummary = dr.note;
-        const h = { t, by: actorId(), type: 'call', text: dr.note, from: cur.stage, to: dr.stage, fromL: prev.label, toL: to.label };
-        if (k === 'open') {
-          u.nextAction = dr.next; u.nextAt = dr.nextAt; h.next = dr.next; h.nextAt = dr.nextAt;
-          if (prev.kind !== 'open') { h.type = 'call'; u.closedAt = null; u.closedBy = null; u.lostReason = null; u.lostNote = null; u.dealAmount = null; u.history = [...(cur.history || []), { t, by: actorId(), type: 'reopen' }]; }
-          if (to.offer && !cur.firstOfferAt) u.firstOfferAt = t;
-        } else if (k === 'won') {
-          u.nextAction = null; u.nextAt = null;
-          if (prev.kind !== 'won') { u.closedAt = t; u.closedBy = c.role === 'rep' ? c.personId : cur.ownerId; }
-          u.dealAmount = Number(dr.amount) || null; h.amount = u.dealAmount; u.lostReason = null;
-        } else {
-          u.nextAction = null; u.nextAt = null; u.closedAt = null; u.closedBy = null; u.dealAmount = null; u.lostReason = dr.reason; u.lostNote = dr.reasonNote; h.reason = dr.reason + (dr.reasonNote ? ' · ' + dr.reasonNote : '');
-        }
-        u.history = [...(u.history || cur.history || []), h];
+        let otherEdit = null;
+        const build = cur => {
+          const t = nowISO(); const prev = stageOf(cur); const to = stages.find(s => s.key === dr.stage);
+          if ((cur.rev || 0) !== dr.baseRev && cur.updatedBy && cur.updatedBy !== actorId()) otherEdit = cur.updatedBy;
+          const u = { ...cur, stage: dr.stage, updatedAt: t, updatedBy: actorId() };
+          if (dr.note) u.lastSummary = dr.note;
+          const h = { t, by: actorId(), type: 'call', text: dr.note, from: cur.stage, to: dr.stage, fromL: prev.label, toL: to.label };
+          let hist = (cur.history || []).slice();
+          if (k === 'open') {
+            u.nextAction = dr.next; u.nextAt = dr.nextAt; h.next = dr.next; h.nextAt = dr.nextAt;
+            if (prev.kind !== 'open') { u.closedAt = null; u.closedBy = null; u.lostReason = null; u.lostNote = null; u.dealAmount = null; hist.push({ t, by: actorId(), type: 'reopen' }); }
+            if (to.offer && !cur.firstOfferAt) u.firstOfferAt = t;
+          } else if (k === 'won') {
+            u.nextAction = null; u.nextAt = null;
+            if (prev.kind !== 'won') { u.closedAt = t; u.closedBy = c.role === 'rep' ? c.personId : cur.ownerId; }
+            u.dealAmount = Number(dr.amount) || null; h.amount = u.dealAmount; u.lostReason = null;
+          } else {
+            u.nextAction = null; u.nextAt = null; u.closedAt = null; u.closedBy = null; u.dealAmount = null; u.lostReason = dr.reason; u.lostNote = dr.reasonNote; h.reason = dr.reason + (dr.reasonNote ? ' · ' + dr.reasonNote : '');
+          }
+          u.history = [...hist, h];
+          return u;
+        };
         try {
-          await Store.put('leads', id, u);
+          await Store.mutate('leads', id, build);
           delete S.drafts[id]; try { sessionStorage.setItem('lgs-drafts', JSON.stringify(S.drafts)); } catch { }
-          api.close(); toast('נשמר');
+          api.close(); toast(otherEdit ? `נשמר. שימו לב: ${personName(otherEdit)} עדכן/ה את הפנייה לפני רגע, והעדכון שלך נוסף אחרי שלו.` : 'נשמר');
           if (goNext && nextId && Store.get('leads', nextId)) { if (S.route === 'lead') go('lead-' + nextId); openCallUpdate(nextId, queueName); }
         } catch (e) { err.textContent = errText(e); }
       };
@@ -1473,11 +1590,16 @@ ACTIONS.reopenLead = d => {
       const btn = el.querySelector('[data-save]');
       btn.onclick = guard(btn, async () => {
         const next = fv(el, 'next'), nextAt = fromLocalInput(fv(el, 'nextAt')); if (!next || !nextAt) { el.querySelector('[data-err]').textContent = 'קבעו פעולה ומועד.'; return; }
-        const cur = Store.get('leads', l.id); const t = nowISO();
-        const owner = c.role === 'rep' ? cur.ownerId : (fv(el, 'owner') || cur.ownerId);
-        const hist = [...(cur.history || []), { t, by: actorId(), type: 'reopen', text: fv(el, 'why') }];
-        if (owner !== cur.ownerId) hist.push({ t, by: actorId(), type: 'reassign', from: cur.ownerId, to: owner });
-        try { await Store.put('leads', l.id, { ...cur, stage: fv(el, 'stage'), nextAction: next, nextAt, ownerId: owner, closedAt: null, closedBy: null, dealAmount: null, lostReason: null, lostNote: null, history: hist, updatedAt: t, updatedBy: actorId(), rev: (cur.rev || 0) + 1 }); s.close(); toast('הפנייה נפתחה מחדש'); }
+        const stage = fv(el, 'stage'), why = fv(el, 'why'), pick = fv(el, 'owner');
+        try {
+          await Store.mutate('leads', l.id, cur => {
+            const t = nowISO(); const owner = c.role === 'rep' ? cur.ownerId : (pick || cur.ownerId);
+            const hist = [...(cur.history || []), { t, by: actorId(), type: 'reopen', text: why }];
+            if (owner !== cur.ownerId) hist.push({ t, by: actorId(), type: 'reassign', from: cur.ownerId, to: owner });
+            return { ...cur, stage, nextAction: next, nextAt, ownerId: owner, closedAt: null, closedBy: null, dealAmount: null, lostReason: null, lostNote: null, history: hist, updatedAt: t, updatedBy: actorId() };
+          });
+          s.close(); toast('הפנייה נפתחה מחדש');
+        }
         catch (e) { el.querySelector('[data-err]').textContent = errText(e); }
       });
     }
@@ -1490,8 +1612,7 @@ ACTIONS.fixAmount = d => {
       const btn = el.querySelector('[data-save]');
       btn.onclick = guard(btn, async () => {
         const v = Number(fv(el, 'amount')); if (!(v > 0)) { el.querySelector('[data-err]').textContent = 'הזינו סכום חיובי.'; return; }
-        const cur = Store.get('leads', l.id); const t = nowISO();
-        try { await Store.put('leads', l.id, { ...cur, dealAmount: v, history: [...(cur.history || []), { t, by: actorId(), type: 'amount', from: cur.dealAmount || 0, to: v }], updatedAt: t, updatedBy: actorId(), rev: (cur.rev || 0) + 1 }); s.close(); toast('הסכום עודכן'); }
+        try { await Store.mutate('leads', l.id, cur => { const t = nowISO(); return { ...cur, dealAmount: v, history: [...(cur.history || []), { t, by: actorId(), type: 'amount', from: cur.dealAmount || 0, to: v }], updatedAt: t, updatedBy: actorId() }; }); s.close(); toast('הסכום עודכן'); }
         catch (e) { el.querySelector('[data-err]').textContent = errText(e); }
       });
     }
@@ -1502,8 +1623,7 @@ ACTIONS.leadFile = d => {
   const s = openSheet({
     title: 'הוספת קובץ לפנייה', short: true, body: uploaderHTML() + '<div class="err" data-err></div>', onMount: el => {
       bindUploader(el, async f => {
-        const cur = Store.get('leads', d.id); const t = nowISO();
-        try { await Store.put('leads', d.id, { ...cur, files: [...(cur.files || []), f], history: [...(cur.history || []), { t, by: actorId(), type: 'file', text: f.name }], updatedAt: t, updatedBy: actorId(), rev: (cur.rev || 0) + 1 }); toast('הקובץ צורף'); s.close(); }
+        try { await Store.mutate('leads', d.id, cur => { const t = nowISO(); return { ...cur, files: [...(cur.files || []), f], history: [...(cur.history || []), { t, by: actorId(), type: 'file', text: f.name }], updatedAt: t, updatedBy: actorId() }; }); toast('הקובץ צורף'); s.close(); }
         catch (e) { el.querySelector('[data-err]').textContent = errText(e); }
       }, { biz: lf.bizId, kind: 'lead', rec: d.id });
     }
@@ -1667,10 +1787,10 @@ ACTIONS.openResp = d => {
 
 /* ---------- goals (Ron only; the database also refuses others) ---------- */
 ACTIONS.editGoal = d => {
-  const c = ctx(); if (!c.admin) return;
+  const c = ctx(); if (!c.admin && c.role !== 'manager') return;
   const b = activeBiz(); const g = d.id ? Store.get('goals', d.id) : { bizId: b.id, month: thisMonth(b.tz), scope: 'team', metric: measuresValue(b.id) ? 'value' : 'count', source: 'system' };
   const s = openSheet({
-    title: d.id ? 'עריכת יעד' : 'יעד חדש', body: `${fld('עסק', `<select name="bizId">${Store.all('biz').map(x => opt(x.id, x.name, g.bizId)).join('')}</select>`)}${fld('חודש', inp('month', g.month, 'month'), { req: 1 })}
+    title: d.id ? 'עריכת יעד' : 'יעד חדש', body: `${c.admin ? fld('עסק', `<select name="bizId">${Store.all('biz').map(x => opt(x.id, x.name, g.bizId)).join('')}</select>`) : `<input type="hidden" name="bizId" value="${esc(g.bizId)}">`}${fld('חודש', inp('month', g.month, 'month'), { req: 1 })}
     <div class="field"><span class="lbl">סוג יעד</span><div class="seg" data-scope>${[['team', 'יעד עסקי'], ['rep', 'יעד אישי']].map(([k, l]) => `<button type="button" data-k="${k}" class="${g.scope === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
     <div data-repbox class="${g.scope === 'rep' ? '' : 'hidden'}">${fld('נציג', `<select name="repId">${bizPeople(g.bizId).map(p => opt(p.id, p.name, g.repId)).join('')}</select>`)}</div>
     ${fld('מדד', `<select name="metric">${[['count', 'מספר עסקאות שנסגרו'], ['value', 'שווי העסקאות שנסגרו']].map(([k, l]) => opt(k, l, g.metric)).join('')}</select>`)}
@@ -1691,7 +1811,7 @@ ACTIONS.editGoal = d => {
         if (scope === 'rep' && !v.repId) { err.textContent = 'בחרו נציג.'; return; }
         const dup = Store.all('goals').find(x => x.id !== d.id && !x.archived && x.bizId === v.bizId && x.month === v.month && x.scope === v.scope && (x.repId || null) === (v.repId || null) && x.metric === v.metric);
         if (dup) { err.textContent = 'כבר קיים יעד כזה לחודש הזה. ערכו אותו במקום ליצור חדש.'; return; }
-        try { await Store.put('goals', d.id || uid(), { ...g, ...v, updatedAt: nowISO(), createdAt: g.createdAt || nowISO() }); s.close(); toast('היעד נשמר'); } catch (e) { err.textContent = e && e.code === 'invalid_argument' ? 'רק רון יכול ליצור או לשנות יעדים.' : errText(e); }
+        try { await Store.put('goals', d.id || uid(), { ...g, ...v, updatedAt: nowISO(), createdAt: g.createdAt || nowISO() }); s.close(); toast('היעד נשמר'); } catch (e) { err.textContent = errText(e); }
       });
       const arch = el.querySelector('[data-arch]'); if (arch) arch.onclick = async () => { if (await askConfirm('לארכב את היעד? הוא לא יוצג יותר.', 'ארכוב')) { try { await Store.put('goals', d.id, { ...Store.get('goals', d.id), archived: true }); s.close(); } catch (e) { el.querySelector('[data-err]').textContent = errText(e); } } };
     }
@@ -1706,7 +1826,7 @@ ACTIONS.extGoal = d => {
       btn.onclick = guard(btn, async () => {
         const val = Number(fv(el, 'val')); if (!(val >= 0) || fv(el, 'val') === '') { el.querySelector('[data-err]').textContent = 'הזינו מספר.'; return; }
         const cur = Store.get('goals', g.id); const hist = [...(cur.extHistory || [])]; if (cur.extAt) hist.push({ value: cur.extValue, source: cur.extSource, at: cur.extAt });
-        try { await Store.put('goals', g.id, { ...cur, extValue: val, extSource: fv(el, 'src'), extAt: fromDateInput(fv(el, 'at')) || nowISO(), extHistory: hist }); s.close(); toast('עודכן'); } catch (e) { el.querySelector('[data-err]').textContent = e && e.code === 'invalid_argument' ? 'רק רון יכול לעדכן יעדים.' : errText(e); }
+        try { await Store.put('goals', g.id, { ...cur, extValue: val, extSource: fv(el, 'src'), extAt: fromDateInput(fv(el, 'at')) || nowISO(), extHistory: hist }); s.close(); toast('עודכן'); } catch (e) { el.querySelector('[data-err]').textContent = errText(e); }
       });
     }
   });
@@ -1865,6 +1985,312 @@ ACTIONS.editProfile = () => {
   });
 };
 
+/* ================= notifications: bell + phone push ================= */
+const Notifs = {
+  list: [], ch: null, started: false,
+  async start() {
+    if (Store.mode !== 'remote' || this.started) return; this.started = true;
+    await this.refresh();
+    try {
+      this.ch = sb.channel('lgs-notif').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications' }, p => {
+        if (!p.new || this.list.some(n => n.id === p.new.id)) return;
+        this.list.unshift(p.new); toast('🔔 ' + p.new.title); updateBell();
+      }).subscribe();
+    } catch { }
+  },
+  stop() { this.started = false; this.list = []; if (this.ch) { try { sb.removeChannel(this.ch); } catch { } this.ch = null; } },
+  async refresh() {
+    if (Store.mode !== 'remote' || !sb) return;
+    try {
+      const { data } = await sb.from('notifications').select('id,kind,title,body,link,created_at,read_at').order('id', { ascending: false }).limit(100);
+      if (Array.isArray(data)) { const before = this.unread(); this.list = data; if (this.unread() > before && before >= 0 && this.started) { } updateBell(); }
+    } catch { }
+  },
+  unread() { return this.list.filter(n => !n.read_at).length; },
+  async markRead(ids) {
+    ids = ids.filter(id => { const n = this.list.find(x => x.id === id); return n && !n.read_at; }); if (!ids.length) return;
+    const at = nowISO(); this.list.forEach(n => { if (ids.includes(n.id)) n.read_at = at; }); updateBell();
+    try { await sb.from('notifications').update({ read_at: at }).in('id', ids); } catch { }
+  }
+};
+function updateBell() {
+  const n = Notifs.unread();
+  $$('[data-bellcount]').forEach(el => { el.textContent = n > 99 ? '99+' : String(n); el.classList.toggle('hidden', !n); });
+}
+const bellHTML = () => Store.mode === 'remote' ? `<button class="btn ghost iconbtn bell" data-bell aria-label="התראות">${ico('bell', 22)}<span class="bellcount hidden" data-bellcount></span></button>` : '';
+document.addEventListener('click', e => { if (e.target.closest('[data-bell]')) { e.preventDefault(); openNotifSheet(); } });
+
+function pushSupport() {
+  const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const standalone = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+  const ok = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  return { ios, standalone, ok, perm: ok ? Notification.permission : 'unsupported' };
+}
+function pushStatusHTML() {
+  const p = pushSupport();
+  if (p.ios && !p.standalone) return `<div class="notice small stack" style="gap:6px"><b>באייפון, התראות עובדות רק מהאפליקציה שעל מסך הבית:</b><span>1. בספארי לחצו על כפתור השיתוף (ריבוע עם חץ למעלה).</span><span>2. בחרו <b>"הוסף למסך הבית"</b>.</span><span>3. פתחו את המערכת מהאייקון החדש, וחזרו לכאן כדי להפעיל התראות.</span></div>`;
+  if (!p.ok) return `<div class="notice small">הדפדפן הזה לא תומך בהתראות. נסו בכרום, או באייפון מהאפליקציה שעל מסך הבית.</div>`;
+  if (p.perm === 'denied') return `<div class="notice amber small">ההתראות חסומות בדפדפן. פתחו את הגדרות האתר בדפדפן, אפשרו התראות, ורעננו את הדף.</div>`;
+  return `<div class="row"><button class="btn sm primary" data-pushon>${p.perm === 'granted' ? 'חיבור המכשיר הזה להתראות' : 'הפעלת התראות בטלפון'}</button><button class="btn sm" data-pushtest>שליחת התראת בדיקה</button></div><p class="small muted" style="margin:0">התראות לא נשלחות בין 21:00 ל־08:00 ומשישי 15:00 עד מוצאי שבת 20:00. מה שמצטבר נשלח אחר כך.</p>`;
+}
+function b64ToBytes(b64) { const pad = '='.repeat((4 - b64.length % 4) % 4); const raw = atob((b64 + pad).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from([...raw].map(c => c.charCodeAt(0))); }
+async function enablePush() {
+  const p = pushSupport(); if (!p.ok || (p.ios && !p.standalone)) return 'לא נתמך במכשיר הזה כרגע.';
+  const perm = await Notification.requestPermission(); if (perm !== 'granted') return 'לא אישרתם התראות. אפשר לאשר בהגדרות הדפדפן.';
+  const { data: key, error } = await sb.rpc('push_public_key'); if (error || !key) return 'השרת עוד לא מוכן לשלוח התראות. נסו שוב בעוד כמה דקות.';
+  const reg = await navigator.serviceWorker.ready;
+  let sub = await reg.pushManager.getSubscription();
+  if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(key) });
+  const j = sub.toJSON();
+  const r = await sb.rpc('save_push_sub', { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth, p_ua: navigator.userAgent });
+  if (r.error) return 'החיבור נכשל. נסו שוב.';
+  return '';
+}
+function openNotifSheet() {
+  const draw = () => {
+    const items = Notifs.list;
+    return `<div class="spread"><span class="small muted">${Notifs.unread()} שלא נקראו</span>${Notifs.unread() ? `<button class="btn sm ghost" data-readall>סימון הכול כנקרא</button>` : ''}</div>
+    ${items.length ? `<div class="list">${items.map(n => `<div class="item clickable" data-nid="${n.id}" ${n.read_at ? 'style="opacity:.6"' : ''}><span class="stripe ${n.read_at ? '' : 'blue'}"></span><div class="body"><span class="name" style="font-size:15px">${esc(n.title)}</span>${n.body ? `<span class="summary">${esc(n.body)}</span>` : ''}<span class="meta num">${esc(fmtWhen(n.created_at))}</span></div></div>`).join('')}</div>` : `<div class="empty">אין עדיין התראות.</div>`}
+    <div class="card stack" style="gap:8px"><b>התראות בטלפון</b><div data-pushbox>${pushStatusHTML()}</div><div class="small" data-pushmsg role="status"></div></div>`;
+  };
+  openSheet({
+    title: 'התראות', body: draw(), onMount: (el, api) => {
+      el.querySelector('.sb').onclick = async e => {
+        const it = e.target.closest('[data-nid]');
+        if (it) {
+          const n = Notifs.list.find(x => String(x.id) === it.dataset.nid); Notifs.markRead([n.id]); api.close();
+          if (n.link && n.link !== '#') {
+            const m = n.link.match(/^#(lead|obs|resp)-(.+)$/); const col = m && { lead: 'leads', obs: 'obs', resp: 'responses' }[m[1]];
+            if (col && !Store.get(col, m[2])) { try { await Store.loadRemote(); Store.emit(); } catch { } }
+            location.hash = n.link.slice(1);
+          }
+          return;
+        }
+        if (e.target.closest('[data-readall]')) { await Notifs.markRead(Notifs.list.map(n => n.id)); api.setBody(draw()); return; }
+        const msg = el.querySelector('[data-pushmsg]');
+        if (e.target.closest('[data-pushon]')) { msg.textContent = 'מחבר…'; try { const er = await enablePush(); msg.textContent = er || '✓ המכשיר מחובר להתראות.'; } catch { msg.textContent = 'החיבור נכשל. נסו שוב.'; } return; }
+        if (e.target.closest('[data-pushtest]')) { msg.textContent = 'שולח…'; const { data, error } = await sb.rpc('notif_test'); msg.textContent = error ? 'השליחה נכשלה.' : (data && data.subs ? '✓ נשלחה. היא אמורה להגיע לטלפון תוך דקה (אם אתם לא בשעות השקטות).' : 'נוצרה התראה בפעמון. כדי לקבל אותה גם בטלפון, לחצו קודם "הפעלת התראות בטלפון".'); }
+      };
+    }
+  });
+}
+
+/* ================= rules screen (Ron, per business) ================= */
+const RULES = [
+  ['due', 'פולואפ מתקרב', 'נציג', 'minutes', 'דקות לפני'],
+  ['overdue', 'פנייה עברה לאיחור', 'נציג'],
+  ['assigned', 'ליד חדש שויך', 'נציג'],
+  ['morning', 'סיכום בוקר', 'נציג', 'time', 'שעה'],
+  ['objAnswer', 'פורסמה תשובה להתנגדות שהציע', 'נציג'],
+  ['obsFeedback', 'משוב חדש מתצפית', 'נציג'],
+  ['noResp', 'ליד חדש בלי מענה', 'בעל העסק', 'minutes', 'דקות'],
+  ['overdueDay', 'פנייה באיחור ממושך', 'בעל העסק', 'hours', 'שעות'],
+  ['noClose', 'שיחות בלי סגירה', 'בעל העסק + אתה', 'calls', 'שיחות'],
+  ['goalSteps', 'אבני דרך ביעד (50% · 80% · 100%)', 'בעל העסק + אתה (+ הנציג ביעד אישי)'],
+  ['weekly', 'סיכום שבועי ביום א׳', 'בעל העסק'],
+  ['objNew', 'התנגדות חדשה מהשטח', 'אתה'],
+  ['files', 'קובץ או חומר חדש הועלה', 'אתה'],
+  ['forms', 'שאלון הוגש', 'אתה + בעל העסק'],
+  ['goalChange', 'בעל העסק שינה יעד', 'אתה'],
+  ['bizOverdue', 'הרבה פניות באיחור בעסק', 'אתה', 'count', 'פניות'],
+  ['review', 'יום לפני בדיקה במחזור שיפור', 'אתה'],
+  ['feedback', 'משוב חדש על המערכת', 'אתה'],
+  ['quiet', 'שעות שקטות (לילה ושבת)', 'כולם']];
+const RULE_DEFAULTS = { due: { minutes: 15 }, morning: { time: '08:30' }, noResp: { minutes: 60 }, overdueDay: { hours: 24 }, noClose: { calls: 10 }, bizOverdue: { count: 5 } };
+ACTIONS.notifRules = d => {
+  const b = bizOf(d.id); const cur = clone(b.notifRules || {});
+  const val = (k, f) => (cur[k] && cur[k][f] != null) ? cur[k][f] : (RULE_DEFAULTS[k] || {})[f];
+  const on = k => !(cur[k] && cur[k].on === false);
+  const s = openSheet({
+    title: 'כללי התראות · ' + b.name, wide: true,
+    body: `<p class="small muted" style="margin:0">מה נשלח, למי ומתי, בעסק הזה. השינויים חלים מהבדיקה הבאה של השעון (עד 5 דקות).</p>
+    <div class="list">${RULES.map(([k, label, who, field, unit]) => `<div class="item" style="align-items:center"><label class="checkline" style="flex:1;min-width:0"><input type="checkbox" data-rk="${k}" ${on(k) ? 'checked' : ''}><span><b>${esc(label)}</b><span class="small muted" style="display:block">ל: ${esc(who)}</span></span></label>${field ? `<span class="row" style="gap:6px"><input ${field === 'time' ? 'type="time"' : 'type="number" min="1"'} data-rf="${k}:${field}" value="${esc(val(k, field))}" style="width:${field === 'time' ? 110 : 80}px" aria-label="${esc(unit)}"><span class="small muted">${esc(unit)}</span></span>` : ''}</div>`).join('')}</div><div class="err" data-err></div>`,
+    foot: `<button class="btn primary" data-save>שמירה</button>`, onMount: el => {
+      const btn = el.querySelector('[data-save]');
+      btn.onclick = guard(btn, async () => {
+        const rules = {};
+        $$('[data-rk]', el).forEach(x => { rules[x.dataset.rk] = { on: x.checked }; });
+        $$('[data-rf]', el).forEach(x => { const [k, f] = x.dataset.rf.split(':'); const v = f === 'time' ? x.value : Number(x.value); if (f === 'time' ? /^\d\d:\d\d$/.test(v) : v > 0) rules[k][f] = v; });
+        try { await Store.put('biz', b.id, { ...bizOf(b.id), notifRules: rules }); s.close(); toast('כללי ההתראות נשמרו'); } catch (e) { el.querySelector('[data-err]').textContent = errText(e); }
+      });
+    }
+  });
+};
+
+/* ================= feedback about the system ================= */
+ACTIONS.sendFeedback = () => {
+  const c = ctx();
+  const s = openSheet({
+    title: 'משוב על המערכת', short: true, body: `<p class="small muted" style="margin:0">מה עובד, מה מעצבן, מה חסר. ההודעה מגיעה ישירות לרון.</p>${fld('ההודעה שלך', area('text', '', 'rows="5"'), { req: 1 })}<div class="err" data-err></div>`,
+    foot: `<button class="btn primary" data-save>שליחה</button>`, onMount: el => {
+      const btn = el.querySelector('[data-save]');
+      btn.onclick = guard(btn, async () => {
+        const t = fv(el, 'text'); if (!t) { el.querySelector('[data-err]').textContent = 'כתבו משהו קצר.'; return; }
+        try { await Store.put('feedback', uid(), { bizId: c.bizId, by: c.personId, text: t, at: nowISO() }); s.close(); toast('תודה! המשוב נשלח'); } catch (e) { el.querySelector('[data-err]').textContent = errText(e); }
+      });
+    }
+  });
+};
+
+/* ================= full backup (Ron) ================= */
+ACTIONS.backup = async (d, btn) => {
+  const o = btn.innerHTML; btn.disabled = true; btn.innerHTML = 'מכין גיבוי…';
+  try {
+    const out = { app: 'Louder Growth System', version: 2, at: nowISO(), tables: {} };
+    if (Store.mode === 'remote') {
+      for (const col of COLS) {
+        const rows = []; let from = 0;
+        for (;;) { const { data, error } = await sb.from(col).select('id,data,updated_at').range(from, from + 999); if (error) throw error; rows.push(...data); if (data.length < 1000) break; from += 1000; }
+        out.tables[col] = rows;
+      }
+    } else COLS.forEach(c => out.tables[c] = Store.all(c).map(x => ({ id: x.id, data: x })));
+    const blob = new Blob([JSON.stringify(out)], { type: 'application/json' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `louder-backup-${dateInput(nowISO())}.json`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+    await Store.put('admin_meta', 'backup', { lastAt: nowISO(), rows: Object.values(out.tables).reduce((s, t) => s + t.length, 0) });
+    toast('הגיבוי ירד למחשב. שמרו אותו בתיקייה פרטית.');
+  } catch (e) { toast('הגיבוי נכשל. נסו שוב.'); Errors.report('backup failed: ' + (e && e.message), e && e.stack); }
+  finally { btn.disabled = false; btn.innerHTML = o; }
+};
+const backupAgeDays = () => { const m = Store.get('admin_meta', 'backup'); return m && m.lastAt ? Math.floor((Date.now() - new Date(m.lastAt)) / 864e5) : null; };
+
+/* ================= error log + feedback inbox (Ron) ================= */
+VIEWS.errors = c => {
+  if (!c.admin) return '';
+  if (!S.errs) { S.errs = 'loading'; (Store.mode === 'remote' ? sb.from('client_errors').select('*').order('id', { ascending: false }).limit(100) : Promise.resolve({ data: [] })).then(({ data }) => { S.errs = data || []; if (S.route === 'errors') render(); }); }
+  const rows = Array.isArray(S.errs) ? S.errs : [];
+  return `<div class="spread"><p class="muted" style="margin:0">תקלות שקרו אצל משתמשים, נשמרות אוטומטית. אם משהו לא עובד למישהו, כאן רואים מה קרה.</p><button class="btn sm" data-act="reloadErrs">רענון</button></div>
+  ${S.errs === 'loading' ? '<div class="loading">טוען…</div>' : rows.length ? `<div class="tablewrap"><table><thead><tr><th>מתי</th><th>אצל מי</th><th>מסך</th><th>מה קרה</th></tr></thead><tbody>${rows.map(r => `<tr><td class="num">${esc(fmtDT(r.at))}</td><td>${esc(personName(r.person_id) || '—')}</td><td class="ltr">${esc(r.url || '')}</td><td><div>${esc(r.msg || '')}</div><details><summary class="small">פרטים טכניים</summary><pre class="small" style="white-space:pre-wrap;direction:ltr;text-align:left">${esc(r.stack || '')}\n${esc(r.ua || '')}</pre></details></td></tr>`).join('')}</tbody></table></div>` : `<div class="empty"><strong>אין תקלות רשומות</strong>זה סימן טוב.</div>`}`;
+};
+ACTIONS.reloadErrs = () => { S.errs = null; render(); };
+VIEWS.feedbackinbox = c => {
+  if (!c.admin) return '';
+  const arr = Store.all('feedback').sort((a, b) => (b.at || '').localeCompare(a.at || ''));
+  return arr.length ? `<div class="list">${arr.map(f => `<div class="item"><div class="body"><span class="name" style="font-size:15px">${esc(f.text)}</span><span class="meta">${esc(personName(f.by))} · ${esc((bizOf(f.bizId) || {}).name || '')} · ${esc(fmtDT(f.at))}</span></div></div>`).join('')}</div>` : `<div class="empty"><strong>עדיין אין משוב</strong>נציגים ומנהלים שולחים משוב מהמסך "עוד", בכפתור "משוב על המערכת".</div>`;
+};
+
+/* ================= import leads from Excel / CSV ================= */
+const IMPORT_FIELDS = [
+  ['name', 'שם', ['שם', 'שם מלא', 'שם לקוח', 'לקוח', 'name', 'full name', 'contact']],
+  ['phone', 'טלפון', ['טלפון', 'נייד', 'מספר טלפון', 'טלפון נייד', 'phone', 'mobile', 'tel']],
+  ['email', 'מייל', ['מייל', 'אימייל', 'דוא"ל', 'דואל', 'email', 'e-mail', 'mail']],
+  ['source', 'מקור פנייה', ['מקור', 'מקור פנייה', 'ערוץ', 'source', 'channel']],
+  ['service', 'שירות', ['שירות', 'מוצר', 'שירות מבוקש', 'service', 'product']],
+  ['owner', 'נציג', ['נציג', 'אחראי', 'נציג מטפל', 'owner', 'rep', 'agent']],
+  ['stage', 'סטטוס', ['סטטוס', 'שלב', 'status', 'stage']],
+  ['potential', 'סכום', ['סכום', 'סכום פוטנציאלי', 'מחיר', 'amount', 'value', 'price']],
+  ['created', 'תאריך כניסה', ['תאריך', 'תאריך כניסה', 'נוצר', 'created', 'date']],
+  ['notes', 'הערות', ['הערות', 'הערה', 'תיאור', 'notes', 'note', 'description']]];
+const normHead = s => String(s || '').trim().toLowerCase().replace(/[\s_\-:]+/g, ' ');
+function parseCSV(text) {
+  text = text.replace(/^﻿/, '');
+  const first = text.split(/\r?\n/)[0] || '';
+  const delim = [',', ';', '\t'].map(d => [d, first.split(d).length]).sort((a, b) => b[1] - a[1])[0][0];
+  const rows = []; let row = [], cell = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (q) { if (ch === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += ch; }
+    else if (ch === '"') q = true;
+    else if (ch === delim) { row.push(cell); cell = ''; }
+    else if (ch === '\n' || ch === '\r') { if (ch === '\r' && text[i + 1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; }
+    else cell += ch;
+  }
+  if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+  return rows.filter(r => r.some(c => String(c).trim() !== ''));
+}
+function loadXLSX() {
+  if (window.XLSX) return Promise.resolve(window.XLSX);
+  return new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; s.onload = () => res(window.XLSX); s.onerror = () => rej(new Error('xlsx')); document.head.appendChild(s); });
+}
+async function readSheet(file) {
+  const ext = (file.name.split('.').pop() || '').toLowerCase();
+  if (ext === 'csv' || ext === 'txt') return parseCSV(await file.text());
+  if (ext === 'xlsx' || ext === 'xls') {
+    const X = await loadXLSX(); const wb = X.read(await file.arrayBuffer(), { type: 'array', cellDates: true });
+    const ws = wb.Sheets[wb.SheetNames[0]];
+    return X.utils.sheet_to_json(ws, { header: 1, raw: false, defval: '', dateNF: 'yyyy-mm-dd' }).filter(r => r.some(c => String(c).trim() !== ''));
+  }
+  throw new Error('type');
+}
+function parseDateCell(v) {
+  if (!v) return null; const t = String(v).trim();
+  let m = t.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{2,4})/); // Israeli day/month/year
+  if (m) { const y = m[3].length === 2 ? 2000 + +m[3] : +m[3]; const d = new Date(y, +m[2] - 1, +m[1], 12); return isNaN(d) ? null : d.toISOString(); }
+  m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/); if (m) { const d = new Date(+m[1], +m[2] - 1, +m[3], 12); return isNaN(d) ? null : d.toISOString(); }
+  return null;
+}
+ACTIONS.importLeads = () => {
+  const c = ctx(); const b = activeBiz(); if (!b) return;
+  let rows = null, head = [], map = {};
+  const reps = bizPeople(b.id).filter(p => p.role === 'rep'); const pool = reps.length ? reps : bizPeople(b.id);
+  const s = openSheet({
+    title: 'ייבוא פניות מאקסל', wide: true,
+    body: `<p class="small muted" style="margin:0">קובץ Excel (xlsx) או CSV. השורה הראשונה צריכה להיות כותרות, למשל: שם, טלפון, מייל, מקור, נציג. עד 2,000 שורות.</p>
+      <label class="btn" style="align-self:flex-start;cursor:pointer">בחירת קובץ<input type="file" accept=".xlsx,.xls,.csv" class="hidden" data-impfile></label>
+      <div data-impbody></div><div class="err" data-err role="alert"></div>`,
+    foot: `<button class="btn primary" data-go disabled>ייבוא</button>`, onMount: (el, api) => {
+      const box = el.querySelector('[data-impbody]'), goBtn = el.querySelector('[data-go]'), err = el.querySelector('[data-err]');
+      const plan = () => {
+        const col = k => map[k] === '' || map[k] == null ? -1 : +map[k];
+        const existing = Store.all('leads').filter(l => l.bizId === b.id);
+        const seenP = new Set(existing.map(l => normPhone(l.phone)).filter(Boolean)), seenE = new Set(existing.map(l => (l.email || '').toLowerCase()).filter(Boolean));
+        const ok = [], dup = [], bad = [];
+        rows.slice(1, 2001).forEach((r, i) => {
+          const g = k => col(k) >= 0 ? String(r[col(k)] ?? '').trim() : '';
+          const name = g('name'), phone = g('phone'), email = g('email').toLowerCase();
+          if (!name || (!phone && !email)) { bad.push(i + 2); return; }
+          const np = normPhone(phone);
+          if ((np && seenP.has(np)) || (email && seenE.has(email))) { dup.push(i + 2); return; }
+          if (np) seenP.add(np); if (email) seenE.add(email);
+          ok.push({ name, phone, email, source: g('source'), service: g('service'), owner: g('owner'), stage: g('stage'), potential: g('potential'), created: g('created'), notes: g('notes') });
+        });
+        return { ok, dup, bad };
+      };
+      const draw = () => {
+        const p = plan();
+        box.innerHTML = `<div class="card stack" style="gap:10px"><b>התאמת עמודות</b><div class="grid2">${IMPORT_FIELDS.map(([k, l]) => `<div class="field"><label>${esc(l)}${k === 'name' ? ' <span class="req">*</span>' : ''}</label><select data-map="${k}"><option value="">— לא לייבא —</option>${head.map((h, i) => opt(i, h || ('עמודה ' + (i + 1)), map[k])).join('')}</select></div>`).join('')}</div>
+          ${fld('פניות בלי נציג בקובץ יעברו ל', `<select data-owner><option value="rr">חלוקה בתורות בין הנציגים</option>${pool.map(x => opt(x.id, x.name)).join('')}</select>`)}</div>
+          <div class="notice ${p.ok.length ? 'green' : 'amber'}"><b>${p.ok.length}</b> פניות ייובאו${p.dup.length ? ` · <b>${p.dup.length}</b> כבר קיימות ולא ייובאו שוב` : ''}${p.bad.length ? ` · <b>${p.bad.length}</b> שורות בלי שם או דרך קשר (שורות ${p.bad.slice(0, 8).join(', ')}${p.bad.length > 8 ? '…' : ''})` : ''}</div>
+          ${p.ok.length ? `<div class="tablewrap"><table><thead><tr><th>שם</th><th>טלפון</th><th>מייל</th><th>נציג בקובץ</th></tr></thead><tbody>${p.ok.slice(0, 5).map(x => `<tr><td>${esc(x.name)}</td><td class="ltr">${esc(x.phone)}</td><td class="ltr">${esc(x.email)}</td><td>${esc(x.owner)}</td></tr>`).join('')}</tbody></table></div>` : ''}`;
+        goBtn.disabled = !p.ok.length; goBtn.textContent = p.ok.length ? `ייבוא ${p.ok.length} פניות` : 'ייבוא';
+        box.querySelectorAll('[data-map]').forEach(x => x.onchange = () => { map[x.dataset.map] = x.value; draw(); });
+        if (S._impOwner) box.querySelector('[data-owner]').value = S._impOwner;
+        box.querySelector('[data-owner]').onchange = e => { S._impOwner = e.target.value; };
+      };
+      el.querySelector('[data-impfile]').onchange = async e => {
+        const f = e.target.files[0]; if (!f) return; err.textContent = ''; box.innerHTML = '<p class="muted">קורא את הקובץ…</p>';
+        try {
+          rows = await readSheet(f);
+          if (!rows || rows.length < 2) { box.innerHTML = ''; err.textContent = 'הקובץ ריק או שאין בו שורות מתחת לכותרות.'; return; }
+          head = rows[0].map(x => String(x || '').trim()); map = {};
+          IMPORT_FIELDS.forEach(([k, , aliases]) => { const i = head.findIndex(h => aliases.includes(normHead(h))); map[k] = i >= 0 ? String(i) : ''; });
+          if (rows.length > 2001) err.textContent = 'בקובץ יותר מ־2,000 שורות. ייובאו 2,000 הראשונות.';
+          S._impOwner = 'rr'; draw();
+        } catch (x) { box.innerHTML = ''; err.textContent = x && x.message === 'type' ? 'אפשר לייבא רק Excel (xlsx) או CSV.' : x && x.message === 'xlsx' ? 'לא הצלחנו לטעון את קורא האקסל. בדקו חיבור, או שמרו את הקובץ כ־CSV.' : 'לא הצלחנו לקרוא את הקובץ. נסו לשמור אותו כ־CSV.'; }
+      };
+      goBtn.onclick = guard(goBtn, async () => {
+        const p = plan(); if (!p.ok.length) return;
+        const stages = stagesOf(b); const svcs = Store.all('services').filter(x => x.bizId === b.id);
+        const t = nowISO(); const end = new Date(); end.setHours(23, 59, 0, 0);
+        let rr = 0; const fallback = S._impOwner || 'rr';
+        const findPerson = n => { const q = n.trim().toLowerCase(); return q ? bizPeople(b.id).find(x => x.name.trim().toLowerCase() === q || x.name.trim().toLowerCase().split(' ')[0] === q) : null; };
+        const docs = p.ok.map(x => {
+          const st = stages.find(z => z.label === x.stage || z.key === x.stage) || stages[0];
+          const owner = (findPerson(x.owner) || {}).id || (fallback === 'rr' ? pool[(rr++) % pool.length].id : fallback);
+          const svc = svcs.find(z => z.name.trim() === x.service.trim());
+          const open = st.kind === 'open';
+          const notes = [x.notes, x.service && !svc ? 'שירות: ' + x.service : '', x.owner && !findPerson(x.owner) ? 'נציג בקובץ: ' + x.owner : ''].filter(Boolean).join(' · ');
+          return { id: uid(), name: x.name, phone: x.phone, email: x.email, ownerId: owner, source: x.source, serviceId: svc ? svc.id : '', potential: Number(String(x.potential).replace(/[^\d.]/g, '')) || null, notes, bizId: b.id, stage: st.key,
+            nextAction: open ? (st.key === stages[0].key ? 'מענה ראשוני' : 'חזרה ללקוח') : null, nextAt: open ? end.toISOString() : null,
+            createdAt: parseDateCell(x.created) || t, updatedAt: t, updatedBy: actorId(), rev: 1, files: [], imported: true,
+            history: [{ t, by: actorId(), type: 'import', text: 'יובא מקובץ' }] };
+        });
+        try { const n = await Store.bulkInsert('leads', docs); api.close(); toast(`יובאו ${n} פניות`); S.filters = {}; go('leads'); }
+        catch (e) { err.textContent = (e && e.done ? `יובאו ${e.done} פניות, ואז ההעלאה נעצרה. ` : '') + errText(e); }
+      });
+    }
+  });
+};
+
 /* ================= boot ================= */
 let renderTimer;
 function renderKeepFocus() {
@@ -1888,7 +2314,7 @@ function renderKeepFocus() {
   if (Store.mode === 'remote') setInterval(() => Auth.checkRevoked(), 60000);
   render();
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => { });
-  window.__lgs = { Store, S, ctx, goalCalc, implStats, cohortState, render, Files, Auth };
+  window.__lgs = { Store, S, ctx, goalCalc, implStats, cohortState, render, Files, Auth, sb: () => sb };
 })();
 
 </script>

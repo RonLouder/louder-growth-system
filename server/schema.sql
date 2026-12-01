@@ -74,6 +74,7 @@ create table if not exists public.notes (
 create table if not exists public.admin_emails (email text primary key);
 create table if not exists public.sessions (
   uid uuid primary key, person_id text not null, created_at timestamptz not null default now());
+alter table public.sessions add column if not exists last_seen timestamptz not null default now();
 create table if not exists public.login_log (
   id bigserial primary key, uid uuid, person_id text, biz_id text, ok boolean not null, at timestamptz not null default now());
 create index if not exists login_log_uid_at on public.login_log (uid, at);
@@ -83,22 +84,30 @@ create index if not exists login_log_person on public.login_log (person_id, at d
 create or replace function public.is_admin() returns boolean
 language sql stable security definer set search_path = public as $$
   select coalesce((auth.jwt()->>'is_anonymous')::boolean, false) = false
+     and coalesce(auth.jwt()->>'aal', 'aal1') = 'aal2'
+     and exists (select 1 from admin_emails a where lower(a.email) = lower(auth.jwt()->>'email'))
+$$;
+-- signed in with the admin password but the authenticator-app step is still missing
+create or replace function public.admin_needs_mfa() returns boolean
+language sql stable security definer set search_path = public as $$
+  select coalesce((auth.jwt()->>'is_anonymous')::boolean, false) = false
+     and coalesce(auth.jwt()->>'aal', 'aal1') <> 'aal2'
      and exists (select 1 from admin_emails a where lower(a.email) = lower(auth.jwt()->>'email'))
 $$;
 create or replace function public.my_pid() returns text
 language sql stable security definer set search_path = public as $$
   select p.id from sessions s join people p on p.id = s.person_id
-  where s.uid = auth.uid() and p.active limit 1
+  where s.uid = auth.uid() and p.active and s.last_seen > now() - interval '14 days' limit 1
 $$;
 create or replace function public.my_biz() returns text
 language sql stable security definer set search_path = public as $$
   select p.biz_id from sessions s join people p on p.id = s.person_id
-  where s.uid = auth.uid() and p.active limit 1
+  where s.uid = auth.uid() and p.active and s.last_seen > now() - interval '14 days' limit 1
 $$;
 create or replace function public.my_role() returns text
 language sql stable security definer set search_path = public as $$
   select p.role from sessions s join people p on p.id = s.person_id
-  where s.uid = auth.uid() and p.active limit 1
+  where s.uid = auth.uid() and p.active and s.last_seen > now() - interval '14 days' limit 1
 $$;
 create or replace function public.in_biz(b text) returns boolean
 language sql stable security definer set search_path = public as $$
@@ -131,7 +140,7 @@ begin
     return jsonb_build_object('ok', false);
   end if;
   insert into sessions(uid, person_id) values (v_uid, v_person.id)
-    on conflict (uid) do update set person_id = excluded.person_id, created_at = now();
+    on conflict (uid) do update set person_id = excluded.person_id, created_at = now(), last_seen = now();
   insert into login_log(uid, person_id, biz_id, ok) values (v_uid, v_person.id, v_biz, true);
   return jsonb_build_object('ok', true, 'personId', v_person.id, 'bizId', v_biz, 'role', v_person.role);
 end $$;
@@ -141,8 +150,15 @@ language sql volatile security definer set search_path = public as $$
 $$;
 create or replace function public.whoami() returns jsonb
 language sql stable security definer set search_path = public as $$
-  select jsonb_build_object('admin', public.is_admin(), 'personId', public.my_pid(), 'bizId', public.my_biz(), 'role', public.my_role())
+  select jsonb_build_object('admin', public.is_admin(), 'adminMfa', public.admin_needs_mfa(), 'personId', public.my_pid(), 'bizId', public.my_biz(), 'role', public.my_role())
 $$;
+-- keeps a device signed in while it is used; after 14 idle days the codes are needed again
+create or replace function public.heartbeat() returns jsonb
+language plpgsql volatile security definer set search_path = public as $$
+begin
+  update sessions set last_seen = now() where uid = auth.uid() and last_seen > now() - interval '14 days' and last_seen < now() - interval '10 minutes';
+  return public.whoami();
+end $$;
 -- duplicate check across the whole business, without exposing leads the caller cannot open
 create or replace function public.find_dupes(p_biz text, p_phone text, p_email text) returns jsonb
 language sql stable security definer set search_path = public as $$
@@ -300,9 +316,9 @@ create policy upd on public.responses for update to authenticated
   using (public.is_admin() or public.is_mgr(biz_id) or (biz_id = public.my_biz() and assignee_id = public.my_pid()))
   with check (public.in_biz(biz_id));
 create policy del on public.responses for delete to authenticated using (public.is_admin());
--- monthly goals: only Ron writes
+-- monthly goals: Ron and the business manager write
 create policy sel on public.goals for select to authenticated using (public.is_admin() or public.is_mgr(biz_id) or (biz_id = public.my_biz() and scope = 'rep' and rep_id = public.my_pid()));
-create policy wr on public.goals for all to authenticated using (public.is_admin()) with check (public.is_admin());
+create policy wr on public.goals for all to authenticated using (public.is_admin() or public.is_mgr(biz_id)) with check (public.is_admin() or public.is_mgr(biz_id));
 -- improvement cycles
 create policy sel on public.cycles for select to authenticated using (public.in_biz(biz_id));
 create policy wr on public.cycles for all to authenticated using (public.is_admin()) with check (public.is_admin());
@@ -315,8 +331,8 @@ create policy wr on public.notes for all to authenticated using (public.is_admin
 create policy sel on public.login_log for select to authenticated using (public.is_admin());
 
 -- ---------- functions callable by signed-in users ----------
-revoke all on function public.login(text, text), public.logout(), public.whoami(), public.find_dupes(text, text, text), public.last_logins(text) from public, anon;
-grant execute on function public.login(text, text), public.logout(), public.whoami(), public.find_dupes(text, text, text), public.last_logins(text) to authenticated;
+revoke all on function public.login(text, text), public.logout(), public.whoami(), public.heartbeat(), public.find_dupes(text, text, text), public.last_logins(text) from public, anon;
+grant execute on function public.login(text, text), public.logout(), public.whoami(), public.heartbeat(), public.find_dupes(text, text, text), public.last_logins(text) to authenticated;
 
 -- ---------- files: private bucket, access follows the record the file belongs to ----------
 -- path: <bizId>/<kind>/<recordId>/<file>   kind = lead | resp | mat | svc | obs
@@ -355,9 +371,454 @@ create policy lgs_files_insert on storage.objects for insert to authenticated
 create policy lgs_files_delete on storage.objects for delete to authenticated
   using (bucket_id = 'files' and (public.is_admin() or owner = auth.uid()));
 
+-- =====================================================================
+-- Part 2: safe parallel editing, error log, backup marker, feedback,
+-- goal history, notifications (bell + phone push) with quiet hours
+-- =====================================================================
+
+-- ---------- leads: refuse stale writes (two people saving the same lead at once) ----------
+create or replace function public.leads_guard() returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if coalesce((new.data->>'rev')::int, 0) <= coalesce((old.data->>'rev')::int, 0) then
+    raise exception 'stale_write' using errcode = '40001';
+  end if;
+  if not public.is_admin() then
+    new.data := jsonb_set(new.data, '{bizId}', old.data->'bizId');
+    if public.my_role() = 'rep' then new.data := jsonb_set(new.data, '{ownerId}', old.data->'ownerId'); end if;
+  end if;
+  return new;
+end $$;
+
+-- ---------- error log (written by every signed-in device, read by Ron) ----------
+create table if not exists public.client_errors (
+  id bigserial primary key, at timestamptz not null default now(), uid uuid default auth.uid(),
+  person_id text, msg text, stack text, url text, ua text);
+create or replace function public.client_errors_fix() returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  new.uid := auth.uid(); new.person_id := coalesce(public.my_pid(), case when public.is_admin() then 'admin' end); new.at := now();
+  new.msg := left(new.msg, 500); new.stack := left(new.stack, 2000); new.url := left(new.url, 300); new.ua := left(new.ua, 300);
+  if (select count(*) from client_errors where uid = auth.uid() and at > now() - interval '1 hour') >= 50 then return null; end if;
+  return new;
+end $$;
+drop trigger if exists fix on public.client_errors;
+create trigger fix before insert on public.client_errors for each row execute function public.client_errors_fix();
+
+-- ---------- small admin settings (last backup time) ----------
+create table if not exists public.admin_meta (
+  id text primary key, data jsonb not null default '{}', updated_at timestamptz not null default now());
+
+-- ---------- feedback about the system (reps and managers → Ron) ----------
+create table if not exists public.feedback (
+  id text primary key, data jsonb not null default '{}', updated_at timestamptz not null default now(),
+  biz_id text generated always as (data->>'bizId') stored,
+  by_id text generated always as (data->>'by') stored);
+
+-- ---------- goals: keep a history of every change ----------
+create or replace function public.goals_history() returns trigger language plpgsql security definer set search_path = public as $$
+declare h jsonb;
+begin
+  h := jsonb_build_object('at', now(), 'by', coalesce(public.my_pid(), 'admin'), 'target', new.data->'target', 'metric', new.data->'metric', 'archived', coalesce(new.data->'archived', 'false'::jsonb));
+  if tg_op = 'UPDATE' then
+    if old.data->'target' is not distinct from new.data->'target' and old.data->'metric' is not distinct from new.data->'metric'
+       and coalesce(old.data->'archived', 'false'::jsonb) = coalesce(new.data->'archived', 'false'::jsonb) then
+      new.data := jsonb_set(new.data, '{history}', coalesce(old.data->'history', '[]'::jsonb)); return new;
+    end if;
+    new.data := jsonb_set(new.data, '{history}', coalesce(old.data->'history', '[]'::jsonb) || jsonb_build_array(h));
+  else
+    new.data := jsonb_set(new.data, '{history}', jsonb_build_array(h));
+  end if;
+  return new;
+end $$;
+drop trigger if exists history on public.goals;
+create trigger history before insert or update on public.goals for each row execute function public.goals_history();
+
+-- ---------- notifications ----------
+create table if not exists public.notifications (
+  id bigserial primary key, biz_id text, recipient text not null, kind text not null,
+  title text not null, body text, link text, created_at timestamptz not null default now(),
+  read_at timestamptz, push_state text not null default 'pending', dedupe text unique);
+create index if not exists notifications_recipient on public.notifications (recipient, created_at desc);
+create index if not exists notifications_push on public.notifications (push_state) where push_state = 'pending';
+create table if not exists public.push_subs (
+  endpoint text primary key, recipient text not null, p256dh text not null, auth text not null,
+  ua text, created_at timestamptz not null default now());
+create table if not exists public.push_config (k text primary key, v text not null);
+insert into public.push_config(k, v) values ('cron_token', encode(gen_random_bytes(24), 'hex')) on conflict do nothing;
+insert into public.push_config(k, v) values ('fn_url', 'https://PROJECT_REF_HERE.supabase.co/functions/v1/lgs-push') on conflict (k) do update set v = excluded.v;
+
+-- only the read mark can be changed by the person who owns the notification
+create or replace function public.notifications_guard() returns trigger language plpgsql as $$
+begin
+  if current_user = 'authenticated' then
+    new := old; new.read_at := coalesce(old.read_at, now());
+  end if;
+  return new;
+end $$;
+drop trigger if exists guard on public.notifications;
+create trigger guard before update on public.notifications for each row execute function public.notifications_guard();
+
+-- default rules; Ron overrides them per business in biz.data.notifRules
+create or replace function public.lgs_rule(p_biz text, p_key text) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_build_object(
+    'due', '{"on":true,"minutes":15}'::jsonb, 'overdue', '{"on":true}'::jsonb, 'assigned', '{"on":true}'::jsonb,
+    'objAnswer', '{"on":true}'::jsonb, 'obsFeedback', '{"on":true}'::jsonb, 'morning', '{"on":true,"time":"08:30"}'::jsonb,
+    'noResp', '{"on":true,"minutes":60}'::jsonb, 'overdueDay', '{"on":true,"hours":24}'::jsonb, 'noClose', '{"on":true,"calls":10}'::jsonb,
+    'goalSteps', '{"on":true}'::jsonb, 'weekly', '{"on":true}'::jsonb, 'objNew', '{"on":true}'::jsonb, 'files', '{"on":true}'::jsonb,
+    'forms', '{"on":true}'::jsonb, 'bizOverdue', '{"on":true,"count":5}'::jsonb, 'review', '{"on":true}'::jsonb,
+    'goalChange', '{"on":true}'::jsonb, 'feedback', '{"on":true}'::jsonb, 'quiet', '{"on":true}'::jsonb
+  )->p_key, '{}'::jsonb) || coalesce((select data->'notifRules'->p_key from biz where id = p_biz), '{}'::jsonb)
+$$;
+create or replace function public.rule_on(p_biz text, p_key text) returns boolean
+language sql stable as $$ select coalesce((public.lgs_rule(p_biz, p_key)->>'on')::boolean, true) $$;
+
+create or replace function public.notif_add(p_biz text, p_to text, p_kind text, p_title text, p_body text, p_link text, p_dedupe text) returns void
+language sql volatile security definer set search_path = public as $$
+  insert into notifications(biz_id, recipient, kind, title, body, link, dedupe)
+  select p_biz, p_to, p_kind, left(p_title, 140), left(p_body, 400), p_link, p_dedupe
+  where p_to is not null and (p_to = 'admin' or exists (select 1 from people where id = p_to and active))
+  on conflict (dedupe) do nothing
+$$;
+create or replace function public.notif_mgrs(p_biz text, p_kind text, p_title text, p_body text, p_link text, p_dedupe text, p_skip text default null) returns void
+language plpgsql volatile security definer set search_path = public as $$
+declare m record;
+begin
+  for m in select id from people where biz_id = p_biz and role = 'manager' and active and id is distinct from p_skip loop
+    perform public.notif_add(p_biz, m.id, p_kind, p_title, p_body, p_link, p_dedupe || ':' || m.id);
+  end loop;
+end $$;
+create or replace function public.biz_name(p_biz text) returns text language sql stable security definer set search_path = public as $$ select coalesce(data->>'name', '') from biz where id = p_biz $$;
+create or replace function public.person_name(p_id text) returns text language sql stable security definer set search_path = public as $$ select coalesce((select data->>'name' from people where id = p_id), 'רון') $$;
+
+-- immediate delivery after a user action (the 5-minute clock is the safety net)
+create or replace function public.push_kick() returns void
+language plpgsql volatile security definer set search_path = public as $$
+begin
+  if current_setting('lgs.no_kick', true) = '1' then return; end if;
+  if to_regprocedure('net.http_post(text,jsonb,jsonb,jsonb,integer)') is null then return; end if;
+  perform net.http_post(
+    url := (select v from push_config where k = 'fn_url'),
+    body := '{}'::jsonb, params := '{}'::jsonb,
+    headers := jsonb_build_object('Content-Type', 'application/json', 'x-cron-token', (select v from push_config where k = 'cron_token')),
+    timeout_milliseconds := 8000);
+exception when others then null;
+end $$;
+create or replace function public.notifications_kick() returns trigger language plpgsql security definer set search_path = public as $$
+begin perform public.push_kick(); return null; end $$;
+drop trigger if exists kick on public.notifications;
+create trigger kick after insert on public.notifications for each statement execute function public.notifications_kick();
+
+-- ---------- event notifications ----------
+create or replace function public.ev_leads() returns trigger language plpgsql security definer set search_path = public as $$
+declare actor text := public.my_pid(); n_old int; n_new int;
+begin
+  if coalesce(new.data->>'imported', 'false') = 'true' and tg_op = 'INSERT' then return null; end if;
+  if new.owner_id is not null and (tg_op = 'INSERT' or new.owner_id is distinct from old.owner_id)
+     and new.owner_id is distinct from actor and public.rule_on(new.biz_id, 'assigned') then
+    perform public.notif_add(new.biz_id, new.owner_id, 'assigned', 'ליד חדש שויך אליך', new.data->>'name', '#lead-' || new.id, 'assigned:' || new.id || ':' || new.owner_id);
+  end if;
+  n_new := coalesce(jsonb_array_length(new.data->'files'), 0);
+  n_old := case when tg_op = 'UPDATE' then coalesce(jsonb_array_length(old.data->'files'), 0) else 0 end;
+  if n_new > n_old and not public.is_admin() and public.rule_on(new.biz_id, 'files') then
+    perform public.notif_add(new.biz_id, 'admin', 'file', 'קובץ חדש ב' || public.biz_name(new.biz_id), public.person_name(actor) || ' צירף/ה קובץ לפנייה ' || coalesce(new.data->>'name', ''), '#lead-' || new.id, 'file:' || new.id || ':' || n_new);
+  end if;
+  return null;
+end $$;
+drop trigger if exists ev on public.leads;
+create trigger ev after insert or update on public.leads for each row execute function public.ev_leads();
+
+create or replace function public.ev_biz() returns trigger language plpgsql security definer set search_path = public as $$
+declare a int; b int;
+begin
+  select coalesce(sum(jsonb_array_length(coalesce(m->'files', '[]'))), 0) into a from jsonb_array_elements(coalesce(new.data->'materials', '[]')) m;
+  select coalesce(sum(jsonb_array_length(coalesce(m->'files', '[]'))), 0) into b from jsonb_array_elements(coalesce(old.data->'materials', '[]')) m;
+  if a > b and not public.is_admin() and public.rule_on(new.id, 'files') then
+    perform public.notif_add(new.id, 'admin', 'file', 'חומר אבחון חדש ב' || coalesce(new.data->>'name', ''), public.person_name(public.my_pid()) || ' צירף/ה חומר לבקשה שלך', '#biz', 'mat:' || new.id || ':' || a);
+  end if;
+  return null;
+end $$;
+drop trigger if exists ev on public.biz;
+create trigger ev after update on public.biz for each row execute function public.ev_biz();
+
+create or replace function public.ev_objections() returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if tg_op = 'INSERT' and new.status = 'proposed' and public.rule_on(new.biz_id, 'objNew') then
+    perform public.notif_add(new.biz_id, 'admin', 'objNew', 'התנגדות חדשה מהשטח · ' || public.biz_name(new.biz_id), '״' || coalesce(new.data->>'says', '') || '״ — ' || public.person_name(new.proposed_by), '#objections', 'objnew:' || new.id);
+  elsif tg_op = 'UPDATE' and old.status = 'proposed' and new.status = 'published' and new.proposed_by is not null and public.rule_on(new.biz_id, 'objAnswer') then
+    perform public.notif_add(new.biz_id, new.proposed_by, 'objAnswer', 'פורסמה תשובה להתנגדות שהצעת', '״' || coalesce(new.data->>'says', '') || '״', '#objections', 'objans:' || new.id);
+  end if;
+  return null;
+end $$;
+drop trigger if exists ev on public.objections;
+create trigger ev after insert or update on public.objections for each row execute function public.ev_objections();
+
+create or replace function public.ev_responses() returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if new.status = 'submitted' and old.status is distinct from 'submitted' and public.rule_on(new.biz_id, 'forms') then
+    perform public.notif_add(new.biz_id, 'admin', 'form', 'שאלון הוגש · ' || public.biz_name(new.biz_id), coalesce(new.data->>'title', '') || ' — ' || public.person_name(new.assignee_id), '#forms', 'form:' || new.id);
+    if public.person_role(new.assignee_id) = 'rep' then
+      perform public.notif_mgrs(new.biz_id, 'form', 'שאלון הוגש', coalesce(new.data->>'title', '') || ' — ' || public.person_name(new.assignee_id), '#forms', 'form:' || new.id);
+    end if;
+  end if;
+  return null;
+end $$;
+drop trigger if exists ev on public.responses;
+create trigger ev after update on public.responses for each row execute function public.ev_responses();
+
+create or replace function public.ev_obs() returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if coalesce(new.data->>'feedback', '') <> '' and (tg_op = 'INSERT' or new.data->>'feedback' is distinct from old.data->>'feedback') and public.rule_on(new.biz_id, 'obsFeedback') then
+    perform public.notif_add(new.biz_id, new.rep_id, 'obsFeedback', 'קיבלת משוב חדש', new.data->>'feedback', '#feedback', 'obs:' || new.id || ':' || md5(new.data->>'feedback'));
+  end if;
+  return null;
+end $$;
+drop trigger if exists ev on public.obs;
+create trigger ev after insert or update on public.obs for each row execute function public.ev_obs();
+
+create or replace function public.ev_goals() returns trigger language plpgsql security definer set search_path = public as $$
+declare who text := public.my_pid();
+begin
+  if who is not null and not public.is_admin() and public.rule_on(new.biz_id, 'goalChange') then
+    perform public.notif_add(new.biz_id, 'admin', 'goalChange', 'יעד עודכן · ' || public.biz_name(new.biz_id),
+      public.person_name(who) || ' ' || case when tg_op = 'INSERT' then 'הגדיר/ה' else 'עדכן/ה' end || ' יעד ' || case when new.scope = 'team' then 'צוות' else 'אישי ל' || public.person_name(new.rep_id) end || ': ' || coalesce(new.data->>'target', ''),
+      '#goals', 'goalchg:' || new.id || ':' || md5(new.data::text));
+  end if;
+  return null;
+end $$;
+drop trigger if exists ev on public.goals;
+create trigger ev after insert or update on public.goals for each row execute function public.ev_goals();
+
+create or replace function public.ev_feedback() returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if public.rule_on(new.biz_id, 'feedback') then
+    perform public.notif_add(new.biz_id, 'admin', 'feedback', 'משוב על המערכת · ' || public.biz_name(new.biz_id), public.person_name(new.by_id) || ': ' || coalesce(new.data->>'text', ''), '#feedbackinbox', 'fb:' || new.id);
+  end if;
+  return null;
+end $$;
+drop trigger if exists ev on public.feedback;
+create trigger ev after insert on public.feedback for each row execute function public.ev_feedback();
+
+-- ---------- timed notifications, every 5 minutes ----------
+create or replace function public.lead_kind(p_lead jsonb, p_stages jsonb) returns text language sql immutable as $$
+  select coalesce((select s->>'kind' from jsonb_array_elements(coalesce(p_stages, '[]')) s where s->>'key' = p_lead->>'stage' limit 1),
+                  case p_lead->>'stage' when 'won' then 'won' when 'lost' then 'lost' else 'open' end)
+$$;
+create or replace function public.notif_tick() returns jsonb
+language plpgsql volatile security definer set search_path = public as $$
+declare b record; l record; r record; g record; c record; k jsonb;
+  tz text; lnow timestamp; ltoday date; first_stage text; mins int; n int; m text; actual numeric; step int; pct numeric;
+  cnt_over int; cnt_today int; cnt_new int; made int := 0;
+begin
+  perform set_config('lgs.no_kick', '1', true);
+  for b in select id, data from biz where coalesce(data->>'status', 'setup') in ('setup', 'active') loop
+    tz := coalesce(nullif(b.data->>'tz', ''), 'Asia/Jerusalem'); lnow := now() at time zone tz; ltoday := lnow::date;
+    first_stage := coalesce(b.data->'stages'->0->>'key', 'new'); m := to_char(lnow, 'YYYY-MM');
+    for l in select id, data, owner_id, (data->>'nextAt')::timestamptz as nx, (data->>'createdAt')::timestamptz as cr
+             from leads where biz_id = b.id and public.lead_kind(data, b.data->'stages') = 'open' loop
+      if l.nx is not null then
+        mins := coalesce((public.lgs_rule(b.id, 'due')->>'minutes')::int, 15);
+        if public.rule_on(b.id, 'due') and l.nx > now() and l.nx <= now() + make_interval(mins => mins) then
+          perform public.notif_add(b.id, l.owner_id, 'due', 'בעוד ' || mins || ' דקות: ' || coalesce(l.data->>'nextAction', 'פולואפ'), coalesce(l.data->>'name', ''), '#lead-' || l.id, 'due:' || l.id || ':' || (l.data->>'nextAt'));
+        end if;
+        if public.rule_on(b.id, 'overdue') and l.nx < now() and l.nx > now() - interval '2 days' then
+          perform public.notif_add(b.id, l.owner_id, 'overdue', 'פנייה באיחור: ' || coalesce(l.data->>'name', ''), coalesce(l.data->>'nextAction', ''), '#lead-' || l.id, 'overdue:' || l.id || ':' || (l.data->>'nextAt'));
+        end if;
+        if public.rule_on(b.id, 'overdueDay') and l.nx < now() - make_interval(hours => coalesce((public.lgs_rule(b.id, 'overdueDay')->>'hours')::int, 24)) and l.nx > now() - interval '7 days' then
+          perform public.notif_mgrs(b.id, 'overdueDay', 'פנייה באיחור של יותר מיום', coalesce(l.data->>'name', '') || ' · ' || public.person_name(l.owner_id), '#lead-' || l.id, 'overdue1d:' || l.id || ':' || (l.data->>'nextAt'), l.owner_id);
+        end if;
+      end if;
+      if public.rule_on(b.id, 'noResp') and l.data->>'stage' = first_stage and l.cr is not null
+         and l.cr < now() - make_interval(mins => coalesce((public.lgs_rule(b.id, 'noResp')->>'minutes')::int, 60)) and l.cr > now() - interval '2 days'
+         and not exists (select 1 from jsonb_array_elements(coalesce(l.data->'history', '[]')) h where h->>'type' = 'call') then
+        perform public.notif_mgrs(b.id, 'noResp', 'ליד חדש בלי מענה', coalesce(l.data->>'name', '') || ' · ' || public.person_name(l.owner_id), '#lead-' || l.id, 'noresp:' || l.id, l.owner_id);
+      end if;
+    end loop;
+    -- calls without a closed deal, per rep
+    if public.rule_on(b.id, 'noClose') then
+      for r in select p.id from people p where p.biz_id = b.id and p.role = 'rep' and p.active loop
+        select max((data->>'closedAt')::timestamptz) into c from leads where biz_id = b.id and data->>'closedBy' = r.id and public.lead_kind(data, b.data->'stages') = 'won';
+        select count(*) into n from leads le, jsonb_array_elements(coalesce(le.data->'history', '[]')) h
+          where le.biz_id = b.id and h->>'type' = 'call' and h->>'by' = r.id and (h->>'t')::timestamptz > coalesce(c.max, '-infinity'::timestamptz)
+            and coalesce(h->>'toL', '') <> '' ;
+        if n >= coalesce((public.lgs_rule(b.id, 'noClose')->>'calls')::int, 10) then
+          perform public.notif_mgrs(b.id, 'noClose', public.person_name(r.id) || ': ' || n || ' שיחות בלי סגירה', 'מאז העסקה האחרונה שנסגרה', '#leads', 'noclose:' || r.id || ':' || coalesce(c.max::text, 'none'));
+          perform public.notif_add(b.id, 'admin', 'noClose', public.person_name(r.id) || ' (' || (b.data->>'name') || '): ' || n || ' שיחות בלי סגירה', 'מאז העסקה האחרונה שנסגרה', '#leads', 'noclose:' || r.id || ':' || coalesce(c.max::text, 'none') || ':admin');
+        end if;
+      end loop;
+    end if;
+    -- goal milestones
+    if public.rule_on(b.id, 'goalSteps') then
+      for g in select id, data, scope, rep_id from goals where biz_id = b.id and data->>'month' = m and coalesce((data->>'archived')::boolean, false) = false loop
+        if g.data->>'source' = 'external' then actual := coalesce((g.data->>'extValue')::numeric, 0);
+        else
+          select case when g.data->>'metric' = 'value' then coalesce(sum((data->>'dealAmount')::numeric), 0) else count(*) end into actual
+          from leads where biz_id = b.id and public.lead_kind(data, b.data->'stages') = 'won' and data->>'closedAt' is not null
+            and to_char((data->>'closedAt')::timestamptz at time zone tz, 'YYYY-MM') = m and (g.scope = 'team' or data->>'closedBy' = g.rep_id);
+        end if;
+        pct := case when coalesce((g.data->>'target')::numeric, 0) > 0 then actual / (g.data->>'target')::numeric * 100 else 0 end;
+        foreach step in array array[50, 80, 100] loop
+          if pct >= step then
+            if g.scope = 'team' then
+              perform public.notif_mgrs(b.id, 'goal', 'הצוות הגיע ל־' || step || '% מהיעד', b.data->>'name' || ' · ' || m, '#goals', 'goal:' || g.id || ':' || step || ':' || m);
+              perform public.notif_add(b.id, 'admin', 'goal', b.data->>'name' || ': הצוות הגיע ל־' || step || '% מהיעד', m, '#goals', 'goal:' || g.id || ':' || step || ':' || m || ':admin');
+            else
+              perform public.notif_add(b.id, g.rep_id, 'goal', 'הגעת ל־' || step || '% מהיעד האישי', m, '#goals', 'goal:' || g.id || ':' || step || ':' || m || ':rep');
+              perform public.notif_mgrs(b.id, 'goal', public.person_name(g.rep_id) || ' הגיע/ה ל־' || step || '% מהיעד', m, '#goals', 'goal:' || g.id || ':' || step || ':' || m);
+            end if;
+          end if;
+        end loop;
+      end loop;
+    end if;
+    -- morning summary for reps (not on Saturday)
+    if public.rule_on(b.id, 'morning') and extract(isodow from lnow) <> 6
+       and lnow::time >= coalesce(public.lgs_rule(b.id, 'morning')->>'time', '08:30')::time
+       and lnow::time < coalesce(public.lgs_rule(b.id, 'morning')->>'time', '08:30')::time + interval '2 hours' then
+      for r in select p.id from people p where p.biz_id = b.id and p.active loop
+        select count(*) filter (where (data->>'nextAt')::timestamptz < now()),
+               count(*) filter (where ((data->>'nextAt')::timestamptz at time zone tz)::date = ltoday and (data->>'nextAt')::timestamptz >= now()),
+               count(*) filter (where data->>'stage' = first_stage)
+          into cnt_over, cnt_today, cnt_new
+          from leads where biz_id = b.id and owner_id = r.id and public.lead_kind(data, b.data->'stages') = 'open';
+        if cnt_over + cnt_today + cnt_new > 0 then
+          perform public.notif_add(b.id, r.id, 'morning', 'בוקר טוב! היום שלך', cnt_today || ' פעולות להיום · ' || cnt_over || ' באיחור · ' || cnt_new || ' חדשות', '#today', 'morning:' || r.id || ':' || ltoday);
+        end if;
+      end loop;
+    end if;
+    -- weekly summary for the business manager (Sunday morning)
+    if public.rule_on(b.id, 'weekly') and extract(isodow from lnow) = 7 and lnow::time >= time '08:30' and lnow::time < time '11:00' then
+      select count(*), coalesce(sum((data->>'dealAmount')::numeric), 0) into n, actual from leads
+        where biz_id = b.id and public.lead_kind(data, b.data->'stages') = 'won' and (data->>'closedAt')::timestamptz > now() - interval '7 days';
+      select count(*) into cnt_over from leads where biz_id = b.id and public.lead_kind(data, b.data->'stages') = 'open' and (data->>'nextAt')::timestamptz < now();
+      perform public.notif_mgrs(b.id, 'weekly', 'סיכום שבועי · ' || (b.data->>'name'), n || ' עסקאות נסגרו השבוע (₪' || to_char(actual, 'FM999,999,999') || ') · ' || cnt_over || ' פניות באיחור עכשיו', '#dash', 'weekly:' || b.id || ':' || ltoday);
+    end if;
+    -- review reminder for Ron, the day before a check in an improvement cycle
+    if public.rule_on(b.id, 'review') then
+      for c in select cy.id, cy.data, k2 from cycles cy, jsonb_array_elements(coalesce(cy.data->'checks', '[]')) k2
+               where cy.biz_id = b.id and coalesce(cy.data->>'status', 'active') <> 'closed' and k2->>'date' = to_char(ltoday + 1, 'YYYY-MM-DD') and coalesce(k2->>'decision', '') = '' loop
+        perform public.notif_add(b.id, 'admin', 'review', 'מחר: ' || coalesce(c.k2->>'label', 'בדיקה') || ' · ' || (b.data->>'name'), coalesce(c.data->>'title', c.data->>'finding'), '#cycle-' || c.id, 'review:' || c.id || ':' || (c.k2->>'id'));
+      end loop;
+    end if;
+    -- business with many overdue leads (once a day, for Ron)
+    if public.rule_on(b.id, 'bizOverdue') and lnow::time >= time '09:00' then
+      select count(*) into n from leads where biz_id = b.id and public.lead_kind(data, b.data->'stages') = 'open' and (data->>'nextAt')::timestamptz < now();
+      if n >= coalesce((public.lgs_rule(b.id, 'bizOverdue')->>'count')::int, 5) then
+        perform public.notif_add(b.id, 'admin', 'bizOverdue', (b.data->>'name') || ': ' || n || ' פניות באיחור', 'כדאי לבדוק עם מנהל העסק', '#leads', 'bizover:' || b.id || ':' || ltoday);
+      end if;
+    end if;
+  end loop;
+  delete from notifications where created_at < now() - interval '60 days';
+  update notifications n set push_state = 'nosub' where n.push_state = 'pending' and n.created_at < now() - interval '1 hour'
+    and not exists (select 1 from push_subs s where s.recipient = n.recipient);
+  update notifications set push_state = 'expired' where push_state = 'pending' and created_at < now() - interval '3 days';
+  get diagnostics made = row_count;
+  perform set_config('lgs.no_kick', '0', true);
+  return jsonb_build_object('ok', true);
+end $$;
+
+-- quiet hours: 21:00–08:00, Friday from 15:00 until Saturday 20:00 (business time zone)
+create or replace function public.in_quiet(p_biz text, p_at timestamptz) returns boolean language sql stable security definer set search_path = public as $$
+  select public.rule_on(p_biz, 'quiet') and (
+    (p_at at time zone coalesce((select nullif(data->>'tz', '') from biz where id = p_biz), 'Asia/Jerusalem'))::time >= time '21:00'
+    or (p_at at time zone coalesce((select nullif(data->>'tz', '') from biz where id = p_biz), 'Asia/Jerusalem'))::time < time '08:00'
+    or (extract(isodow from p_at at time zone coalesce((select nullif(data->>'tz', '') from biz where id = p_biz), 'Asia/Jerusalem')) = 5
+        and (p_at at time zone coalesce((select nullif(data->>'tz', '') from biz where id = p_biz), 'Asia/Jerusalem'))::time >= time '15:00')
+    or (extract(isodow from p_at at time zone coalesce((select nullif(data->>'tz', '') from biz where id = p_biz), 'Asia/Jerusalem')) = 6
+        and (p_at at time zone coalesce((select nullif(data->>'tz', '') from biz where id = p_biz), 'Asia/Jerusalem'))::time < time '20:00'))
+$$;
+
+-- what the phone-push sender should send now (used only by the server function)
+create or replace function public.push_queue(p_limit int default 200) returns table(id bigint, title text, body text, link text, endpoint text, p256dh text, auth text)
+language plpgsql volatile security definer set search_path = public as $$
+begin
+  update notifications n set push_state = 'expired' where n.push_state = 'pending' and n.kind = 'due' and n.created_at < now() - interval '30 minutes';
+  return query
+    select n.id, n.title, n.body, n.link, s.endpoint, s.p256dh, s.auth
+    from notifications n join push_subs s on s.recipient = n.recipient
+    where n.push_state = 'pending' and not public.in_quiet(coalesce(n.biz_id, ''), now())
+    order by n.id limit p_limit;
+end $$;
+create or replace function public.push_mark(p_ids bigint[]) returns void language sql volatile security definer set search_path = public as $$
+  update notifications set push_state = 'sent' where id = any(p_ids) and push_state = 'pending'
+$$;
+create or replace function public.push_drop(p_endpoint text) returns void language sql volatile security definer set search_path = public as $$
+  delete from push_subs where endpoint = p_endpoint
+$$;
+create or replace function public.push_cfg(p_k text) returns text language sql stable security definer set search_path = public as $$
+  select v from push_config where k = p_k
+$$;
+create or replace function public.push_set(p_k text, p_v text) returns void language sql volatile security definer set search_path = public as $$
+  insert into push_config(k, v) values (p_k, p_v) on conflict (k) do nothing
+$$;
+-- for the signed-in device: register for phone notifications, test them
+create or replace function public.push_public_key() returns text language sql stable security definer set search_path = public as $$
+  select v from push_config where k = 'vapid_public'
+$$;
+create or replace function public.save_push_sub(p_endpoint text, p_p256dh text, p_auth text, p_ua text) returns jsonb
+language plpgsql volatile security definer set search_path = public as $$
+declare who text := case when public.is_admin() then 'admin' else public.my_pid() end;
+begin
+  if who is null then raise exception 'not_signed_in' using errcode = '28000'; end if;
+  insert into push_subs(endpoint, recipient, p256dh, auth, ua) values (p_endpoint, who, p_p256dh, p_auth, left(p_ua, 300))
+    on conflict (endpoint) do update set recipient = excluded.recipient, p256dh = excluded.p256dh, auth = excluded.auth, ua = excluded.ua, created_at = now();
+  return jsonb_build_object('ok', true);
+end $$;
+create or replace function public.notif_test() returns jsonb
+language plpgsql volatile security definer set search_path = public as $$
+declare who text := case when public.is_admin() then 'admin' else public.my_pid() end;
+begin
+  if who is null then raise exception 'not_signed_in' using errcode = '28000'; end if;
+  insert into notifications(biz_id, recipient, kind, title, body, link, dedupe)
+    values (case when who = 'admin' then null else public.my_biz() end, who, 'test', 'התראת בדיקה ✓', 'ההתראות בטלפון עובדות.', '#', 'test:' || who || ':' || extract(epoch from now())::bigint);
+  return jsonb_build_object('ok', true, 'subs', (select count(*) from push_subs where recipient = who));
+end $$;
+revoke all on function public.push_queue(int), public.push_mark(bigint[]), public.push_drop(text), public.push_cfg(text), public.push_set(text, text) from public, anon, authenticated;
+revoke all on function public.push_public_key(), public.save_push_sub(text, text, text, text), public.notif_test() from public, anon;
+grant execute on function public.push_public_key(), public.save_push_sub(text, text, text, text), public.notif_test() to authenticated;
+
+-- ---------- permissions for the new tables ----------
+do $$ declare t text; begin
+  foreach t in array array['client_errors','admin_meta','feedback','notifications','push_subs','push_config'] loop
+    execute format('alter table public.%I enable row level security', t);
+    execute format('revoke all on public.%I from anon', t);
+  end loop;
+end $$;
+revoke all on public.push_subs, public.push_config from authenticated;
+grant select, insert on public.client_errors to authenticated;
+grant usage on sequence public.client_errors_id_seq to authenticated;
+grant select, insert, update, delete on public.admin_meta, public.feedback to authenticated;
+grant select, update on public.notifications to authenticated;
+select public.drop_policies(t) from unnest(array['client_errors','admin_meta','feedback','notifications']) t;
+create policy ins on public.client_errors for insert to authenticated with check (true);
+create policy sel on public.client_errors for select to authenticated using (public.is_admin());
+create policy wr on public.admin_meta for all to authenticated using (public.is_admin()) with check (public.is_admin());
+create policy ins on public.feedback for insert to authenticated with check (biz_id = public.my_biz() and by_id = public.my_pid());
+create policy sel on public.feedback for select to authenticated using (public.is_admin() or by_id = public.my_pid());
+create policy sel on public.notifications for select to authenticated using ((recipient = 'admin' and public.is_admin()) or recipient = public.my_pid());
+create policy upd on public.notifications for update to authenticated using ((recipient = 'admin' and public.is_admin()) or recipient = public.my_pid());
+
+-- ---------- the 5-minute clock ----------
+do $$ begin
+  begin create extension if not exists pg_cron with schema pg_catalog; exception when others then raise notice 'pg_cron not available'; end;
+  begin create extension if not exists pg_net with schema extensions; exception when others then raise notice 'pg_net not available'; end;
+end $$;
+do $$ begin
+  if to_regnamespace('cron') is not null then
+    perform cron.schedule('lgs-tick', '*/5 * * * *', 'select public.notif_tick(); select public.push_kick();');
+  end if;
+end $$;
+
+-- ---------- starter template: feedback about the system ----------
+insert into public.forms(id, data) values ('tplsys', '{"bizId":"global","title":"משוב נציג על המערכת","kind":"system","version":1,"questions":[
+  {"id":"q1","label":"כמה קל לך להשתמש במערכת ביום־יום?","type":"choice","required":true,"options":["1 — קשה מאוד","2","3","4","5 — קל מאוד"]},
+  {"id":"q2","label":"מה הכי עוזר לך במערכת?","type":"long","required":false},
+  {"id":"q3","label":"מה מעצבן, מבלבל או לוקח יותר מדי זמן?","type":"long","required":true},
+  {"id":"q4","label":"מה חסר לך?","type":"long","required":false},
+  {"id":"q5","label":"צילום מסך של משהו שלא עבד (אם יש)","type":"file","required":false}]}'::jsonb)
+on conflict (id) do nothing;
+
 -- ---------- live updates ----------
 do $$ declare t text; begin
-  foreach t in array array['biz','biz_codes','people','codes','leads','services','objections','forms','responses','goals','cycles','obs','notes'] loop
+  foreach t in array array['biz','biz_codes','people','codes','leads','services','objections','forms','responses','goals','cycles','obs','notes','feedback','notifications'] loop
     begin execute format('alter publication supabase_realtime add table public.%I', t);
     exception when duplicate_object then null; end;
   end loop;
@@ -365,3 +826,10 @@ end $$;
 
 -- ---------- the system manager ----------
 insert into public.admin_emails(email) values (lower('ADMIN_EMAIL_HERE')) on conflict do nothing;
+
+-- ---------- the notification sender (server function) may use these ----------
+do $$ begin
+  if exists (select 1 from pg_roles where rolname = 'service_role') then
+    grant execute on function public.push_queue(int), public.push_mark(bigint[]), public.push_drop(text), public.push_cfg(text), public.push_set(text, text) to service_role;
+  end if;
+end $$;

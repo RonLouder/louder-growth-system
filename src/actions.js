@@ -221,10 +221,15 @@ ACTIONS.editLead = d => {
       btn.onclick = guard(btn, async () => {
         const v = readLead(el); const err = el.querySelector('[data-err]');
         if (!v.name || (!v.phone && !v.email)) { err.textContent = 'נדרשים שם ודרך קשר אחת.'; return; }
-        const cur = Store.get('leads', l.id); const t = nowISO(); const hist = (cur.history || []).slice();
-        if (c.role !== 'rep' && v.ownerId && v.ownerId !== cur.ownerId) hist.push({ t, by: actorId(), type: 'reassign', from: cur.ownerId, to: v.ownerId }); else v.ownerId = cur.ownerId;
-        hist.push({ t, by: actorId(), type: 'edit' });
-        try { await Store.put('leads', l.id, { ...cur, ...v, history: hist, updatedAt: t, updatedBy: actorId(), rev: (cur.rev || 0) + 1 }); s.close(); toast('נשמר'); } catch (e) { err.textContent = errText(e); }
+        try {
+          await Store.mutate('leads', l.id, cur => {
+            const t = nowISO(); const hist = (cur.history || []).slice(); const w = { ...v };
+            if (c.role !== 'rep' && w.ownerId && w.ownerId !== cur.ownerId) hist.push({ t, by: actorId(), type: 'reassign', from: cur.ownerId, to: w.ownerId }); else w.ownerId = cur.ownerId;
+            hist.push({ t, by: actorId(), type: 'edit' });
+            return { ...cur, ...w, history: hist, updatedAt: t, updatedBy: actorId() };
+          });
+          s.close(); toast('נשמר');
+        } catch (e) { err.textContent = errText(e); }
       });
     }
   });
@@ -260,10 +265,10 @@ function openCallUpdate(id, queueName) {
     title: 'עדכון שיחה · ' + l.name, id: 'call-' + id, body: body(),
     foot: `<button class="btn ${nextId ? '' : 'primary'}" data-save>שמירה</button>${nextId ? `<button class="btn primary" data-savenext>שמירה והבא</button>` : ''}`,
     onMount: (el, api) => {
-      const sb = el.querySelector('.sb');
+      const sbx = el.querySelector('.sb');
       const sync = () => { dr.note = fv(el, 'note') ?? dr.note; dr.next = fv(el, 'next') ?? dr.next; const na = el.querySelector('[name=nextAt]'); if (na) dr.nextAt = na.value ? fromLocalInput(na.value) : ''; dr.amount = fv(el, 'amount') ?? dr.amount; dr.reason = fv(el, 'reason') ?? dr.reason; dr.reasonNote = fv(el, 'reasonNote') ?? dr.reasonNote; saveDraft(id, dr); };
-      sb.addEventListener('input', sync); sb.addEventListener('change', sync);
-      sb.addEventListener('click', e => {
+      sbx.addEventListener('input', sync); sbx.addEventListener('change', sync);
+      sbx.addEventListener('click', e => {
         const st = e.target.closest('[data-stage] button');
         if (st) { sync(); dr.stage = st.dataset.k; saveDraft(id, dr); $$('[data-stage] button', el).forEach(x => x.classList.toggle('on', x === st)); const k = kindOf(dr.stage); el.querySelector('[data-open-only]').className = k === 'open' ? 'stack' : 'hidden'; el.querySelector('[data-won-only]').className = k === 'won' ? 'stack' : 'hidden'; el.querySelector('[data-lost-only]').className = k === 'lost' ? 'stack' : 'hidden'; }
         const q = e.target.closest('[data-quick] button');
@@ -276,31 +281,32 @@ function openCallUpdate(id, queueName) {
         if (k === 'open' && (!dr.next || !dr.nextAt)) { err.textContent = 'בפנייה פתוחה צריך לקבוע פעולה הבאה ומועד.'; return; }
         if (k === 'won' && measuresValue(l.bizId) && !(Number(dr.amount) > 0)) { err.textContent = 'הזינו את סכום העסקה בפועל.'; return; }
         if (k === 'lost' && !dr.reason) { err.textContent = 'בחרו סיבת אובדן.'; return; }
-        let cur = Store.get('leads', id);
-        if ((cur.rev || 0) !== dr.baseRev) {
-          const ok = await askConfirm(`${personName(cur.updatedBy)} עדכן/ה את הפנייה ${fmtWhen(cur.updatedAt)}, אחרי שפתחת את העדכון. העדכון שלך יתווסף להיסטוריה וידרוס את הסטטוס והפעולה הבאה. להמשיך?`, 'שמירה בכל זאת');
-          if (!ok) return; cur = Store.get('leads', id);
-        }
-        const t = nowISO(); const prev = stageOf(cur); const to = stages.find(s => s.key === dr.stage);
-        const u = { ...cur, stage: dr.stage, updatedAt: t, updatedBy: actorId(), rev: (cur.rev || 0) + 1 };
-        if (dr.note) u.lastSummary = dr.note;
-        const h = { t, by: actorId(), type: 'call', text: dr.note, from: cur.stage, to: dr.stage, fromL: prev.label, toL: to.label };
-        if (k === 'open') {
-          u.nextAction = dr.next; u.nextAt = dr.nextAt; h.next = dr.next; h.nextAt = dr.nextAt;
-          if (prev.kind !== 'open') { h.type = 'call'; u.closedAt = null; u.closedBy = null; u.lostReason = null; u.lostNote = null; u.dealAmount = null; u.history = [...(cur.history || []), { t, by: actorId(), type: 'reopen' }]; }
-          if (to.offer && !cur.firstOfferAt) u.firstOfferAt = t;
-        } else if (k === 'won') {
-          u.nextAction = null; u.nextAt = null;
-          if (prev.kind !== 'won') { u.closedAt = t; u.closedBy = c.role === 'rep' ? c.personId : cur.ownerId; }
-          u.dealAmount = Number(dr.amount) || null; h.amount = u.dealAmount; u.lostReason = null;
-        } else {
-          u.nextAction = null; u.nextAt = null; u.closedAt = null; u.closedBy = null; u.dealAmount = null; u.lostReason = dr.reason; u.lostNote = dr.reasonNote; h.reason = dr.reason + (dr.reasonNote ? ' · ' + dr.reasonNote : '');
-        }
-        u.history = [...(u.history || cur.history || []), h];
+        let otherEdit = null;
+        const build = cur => {
+          const t = nowISO(); const prev = stageOf(cur); const to = stages.find(s => s.key === dr.stage);
+          if ((cur.rev || 0) !== dr.baseRev && cur.updatedBy && cur.updatedBy !== actorId()) otherEdit = cur.updatedBy;
+          const u = { ...cur, stage: dr.stage, updatedAt: t, updatedBy: actorId() };
+          if (dr.note) u.lastSummary = dr.note;
+          const h = { t, by: actorId(), type: 'call', text: dr.note, from: cur.stage, to: dr.stage, fromL: prev.label, toL: to.label };
+          let hist = (cur.history || []).slice();
+          if (k === 'open') {
+            u.nextAction = dr.next; u.nextAt = dr.nextAt; h.next = dr.next; h.nextAt = dr.nextAt;
+            if (prev.kind !== 'open') { u.closedAt = null; u.closedBy = null; u.lostReason = null; u.lostNote = null; u.dealAmount = null; hist.push({ t, by: actorId(), type: 'reopen' }); }
+            if (to.offer && !cur.firstOfferAt) u.firstOfferAt = t;
+          } else if (k === 'won') {
+            u.nextAction = null; u.nextAt = null;
+            if (prev.kind !== 'won') { u.closedAt = t; u.closedBy = c.role === 'rep' ? c.personId : cur.ownerId; }
+            u.dealAmount = Number(dr.amount) || null; h.amount = u.dealAmount; u.lostReason = null;
+          } else {
+            u.nextAction = null; u.nextAt = null; u.closedAt = null; u.closedBy = null; u.dealAmount = null; u.lostReason = dr.reason; u.lostNote = dr.reasonNote; h.reason = dr.reason + (dr.reasonNote ? ' · ' + dr.reasonNote : '');
+          }
+          u.history = [...hist, h];
+          return u;
+        };
         try {
-          await Store.put('leads', id, u);
+          await Store.mutate('leads', id, build);
           delete S.drafts[id]; try { sessionStorage.setItem('lgs-drafts', JSON.stringify(S.drafts)); } catch { }
-          api.close(); toast('נשמר');
+          api.close(); toast(otherEdit ? `נשמר. שימו לב: ${personName(otherEdit)} עדכן/ה את הפנייה לפני רגע, והעדכון שלך נוסף אחרי שלו.` : 'נשמר');
           if (goNext && nextId && Store.get('leads', nextId)) { if (S.route === 'lead') go('lead-' + nextId); openCallUpdate(nextId, queueName); }
         } catch (e) { err.textContent = errText(e); }
       };
@@ -328,11 +334,16 @@ ACTIONS.reopenLead = d => {
       const btn = el.querySelector('[data-save]');
       btn.onclick = guard(btn, async () => {
         const next = fv(el, 'next'), nextAt = fromLocalInput(fv(el, 'nextAt')); if (!next || !nextAt) { el.querySelector('[data-err]').textContent = 'קבעו פעולה ומועד.'; return; }
-        const cur = Store.get('leads', l.id); const t = nowISO();
-        const owner = c.role === 'rep' ? cur.ownerId : (fv(el, 'owner') || cur.ownerId);
-        const hist = [...(cur.history || []), { t, by: actorId(), type: 'reopen', text: fv(el, 'why') }];
-        if (owner !== cur.ownerId) hist.push({ t, by: actorId(), type: 'reassign', from: cur.ownerId, to: owner });
-        try { await Store.put('leads', l.id, { ...cur, stage: fv(el, 'stage'), nextAction: next, nextAt, ownerId: owner, closedAt: null, closedBy: null, dealAmount: null, lostReason: null, lostNote: null, history: hist, updatedAt: t, updatedBy: actorId(), rev: (cur.rev || 0) + 1 }); s.close(); toast('הפנייה נפתחה מחדש'); }
+        const stage = fv(el, 'stage'), why = fv(el, 'why'), pick = fv(el, 'owner');
+        try {
+          await Store.mutate('leads', l.id, cur => {
+            const t = nowISO(); const owner = c.role === 'rep' ? cur.ownerId : (pick || cur.ownerId);
+            const hist = [...(cur.history || []), { t, by: actorId(), type: 'reopen', text: why }];
+            if (owner !== cur.ownerId) hist.push({ t, by: actorId(), type: 'reassign', from: cur.ownerId, to: owner });
+            return { ...cur, stage, nextAction: next, nextAt, ownerId: owner, closedAt: null, closedBy: null, dealAmount: null, lostReason: null, lostNote: null, history: hist, updatedAt: t, updatedBy: actorId() };
+          });
+          s.close(); toast('הפנייה נפתחה מחדש');
+        }
         catch (e) { el.querySelector('[data-err]').textContent = errText(e); }
       });
     }
@@ -345,8 +356,7 @@ ACTIONS.fixAmount = d => {
       const btn = el.querySelector('[data-save]');
       btn.onclick = guard(btn, async () => {
         const v = Number(fv(el, 'amount')); if (!(v > 0)) { el.querySelector('[data-err]').textContent = 'הזינו סכום חיובי.'; return; }
-        const cur = Store.get('leads', l.id); const t = nowISO();
-        try { await Store.put('leads', l.id, { ...cur, dealAmount: v, history: [...(cur.history || []), { t, by: actorId(), type: 'amount', from: cur.dealAmount || 0, to: v }], updatedAt: t, updatedBy: actorId(), rev: (cur.rev || 0) + 1 }); s.close(); toast('הסכום עודכן'); }
+        try { await Store.mutate('leads', l.id, cur => { const t = nowISO(); return { ...cur, dealAmount: v, history: [...(cur.history || []), { t, by: actorId(), type: 'amount', from: cur.dealAmount || 0, to: v }], updatedAt: t, updatedBy: actorId() }; }); s.close(); toast('הסכום עודכן'); }
         catch (e) { el.querySelector('[data-err]').textContent = errText(e); }
       });
     }
@@ -357,8 +367,7 @@ ACTIONS.leadFile = d => {
   const s = openSheet({
     title: 'הוספת קובץ לפנייה', short: true, body: uploaderHTML() + '<div class="err" data-err></div>', onMount: el => {
       bindUploader(el, async f => {
-        const cur = Store.get('leads', d.id); const t = nowISO();
-        try { await Store.put('leads', d.id, { ...cur, files: [...(cur.files || []), f], history: [...(cur.history || []), { t, by: actorId(), type: 'file', text: f.name }], updatedAt: t, updatedBy: actorId(), rev: (cur.rev || 0) + 1 }); toast('הקובץ צורף'); s.close(); }
+        try { await Store.mutate('leads', d.id, cur => { const t = nowISO(); return { ...cur, files: [...(cur.files || []), f], history: [...(cur.history || []), { t, by: actorId(), type: 'file', text: f.name }], updatedAt: t, updatedBy: actorId() }; }); toast('הקובץ צורף'); s.close(); }
         catch (e) { el.querySelector('[data-err]').textContent = errText(e); }
       }, { biz: lf.bizId, kind: 'lead', rec: d.id });
     }
@@ -522,10 +531,10 @@ ACTIONS.openResp = d => {
 
 /* ---------- goals (Ron only; the database also refuses others) ---------- */
 ACTIONS.editGoal = d => {
-  const c = ctx(); if (!c.admin) return;
+  const c = ctx(); if (!c.admin && c.role !== 'manager') return;
   const b = activeBiz(); const g = d.id ? Store.get('goals', d.id) : { bizId: b.id, month: thisMonth(b.tz), scope: 'team', metric: measuresValue(b.id) ? 'value' : 'count', source: 'system' };
   const s = openSheet({
-    title: d.id ? 'עריכת יעד' : 'יעד חדש', body: `${fld('עסק', `<select name="bizId">${Store.all('biz').map(x => opt(x.id, x.name, g.bizId)).join('')}</select>`)}${fld('חודש', inp('month', g.month, 'month'), { req: 1 })}
+    title: d.id ? 'עריכת יעד' : 'יעד חדש', body: `${c.admin ? fld('עסק', `<select name="bizId">${Store.all('biz').map(x => opt(x.id, x.name, g.bizId)).join('')}</select>`) : `<input type="hidden" name="bizId" value="${esc(g.bizId)}">`}${fld('חודש', inp('month', g.month, 'month'), { req: 1 })}
     <div class="field"><span class="lbl">סוג יעד</span><div class="seg" data-scope>${[['team', 'יעד עסקי'], ['rep', 'יעד אישי']].map(([k, l]) => `<button type="button" data-k="${k}" class="${g.scope === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
     <div data-repbox class="${g.scope === 'rep' ? '' : 'hidden'}">${fld('נציג', `<select name="repId">${bizPeople(g.bizId).map(p => opt(p.id, p.name, g.repId)).join('')}</select>`)}</div>
     ${fld('מדד', `<select name="metric">${[['count', 'מספר עסקאות שנסגרו'], ['value', 'שווי העסקאות שנסגרו']].map(([k, l]) => opt(k, l, g.metric)).join('')}</select>`)}
@@ -546,7 +555,7 @@ ACTIONS.editGoal = d => {
         if (scope === 'rep' && !v.repId) { err.textContent = 'בחרו נציג.'; return; }
         const dup = Store.all('goals').find(x => x.id !== d.id && !x.archived && x.bizId === v.bizId && x.month === v.month && x.scope === v.scope && (x.repId || null) === (v.repId || null) && x.metric === v.metric);
         if (dup) { err.textContent = 'כבר קיים יעד כזה לחודש הזה. ערכו אותו במקום ליצור חדש.'; return; }
-        try { await Store.put('goals', d.id || uid(), { ...g, ...v, updatedAt: nowISO(), createdAt: g.createdAt || nowISO() }); s.close(); toast('היעד נשמר'); } catch (e) { err.textContent = e && e.code === 'invalid_argument' ? 'רק רון יכול ליצור או לשנות יעדים.' : errText(e); }
+        try { await Store.put('goals', d.id || uid(), { ...g, ...v, updatedAt: nowISO(), createdAt: g.createdAt || nowISO() }); s.close(); toast('היעד נשמר'); } catch (e) { err.textContent = errText(e); }
       });
       const arch = el.querySelector('[data-arch]'); if (arch) arch.onclick = async () => { if (await askConfirm('לארכב את היעד? הוא לא יוצג יותר.', 'ארכוב')) { try { await Store.put('goals', d.id, { ...Store.get('goals', d.id), archived: true }); s.close(); } catch (e) { el.querySelector('[data-err]').textContent = errText(e); } } };
     }
@@ -561,7 +570,7 @@ ACTIONS.extGoal = d => {
       btn.onclick = guard(btn, async () => {
         const val = Number(fv(el, 'val')); if (!(val >= 0) || fv(el, 'val') === '') { el.querySelector('[data-err]').textContent = 'הזינו מספר.'; return; }
         const cur = Store.get('goals', g.id); const hist = [...(cur.extHistory || [])]; if (cur.extAt) hist.push({ value: cur.extValue, source: cur.extSource, at: cur.extAt });
-        try { await Store.put('goals', g.id, { ...cur, extValue: val, extSource: fv(el, 'src'), extAt: fromDateInput(fv(el, 'at')) || nowISO(), extHistory: hist }); s.close(); toast('עודכן'); } catch (e) { el.querySelector('[data-err]').textContent = e && e.code === 'invalid_argument' ? 'רק רון יכול לעדכן יעדים.' : errText(e); }
+        try { await Store.put('goals', g.id, { ...cur, extValue: val, extSource: fv(el, 'src'), extAt: fromDateInput(fv(el, 'at')) || nowISO(), extHistory: hist }); s.close(); toast('עודכן'); } catch (e) { el.querySelector('[data-err]').textContent = errText(e); }
       });
     }
   });

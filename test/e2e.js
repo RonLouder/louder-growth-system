@@ -1,14 +1,15 @@
 // End-to-end: real UI -> supabase-js -> local gateway -> Postgres with the real schema and permissions.
 const { chromium } = require('/opt/npm-tools/node_modules/playwright');
 const path = require('path'); const fs = require('fs');
-const URL = 'file://' + path.resolve(__dirname, '../dist-e2e/index.html');
+const URL = 'file:///tmp/lgs-e2e/index.html';
 const results = []; const log = (n, ok, d = '') => { results.push({ n, ok, d }); console.log((ok ? 'PASS ' : 'FAIL ') + n + (d ? ' — ' + d : '')); };
 const errs = [];
 (async () => {
   const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
-  const mk = async (w, h) => { const c = await browser.newContext({ viewport: { width: w, height: h }, timezoneId: 'Asia/Jerusalem', locale: 'he-IL', acceptDownloads: true }); const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/WebSocket|realtime|ERR_CONNECTION|Failed to load resource/i.test(m.text())) errs.push(m.text()); }); await p.goto(URL); await p.waitForSelector('#app .loginbox, #main', { timeout: 15000 }); return p; };
+  const mk = async (w, h) => { const c = await browser.newContext({ viewport: { width: w, height: h }, timezoneId: 'Asia/Jerusalem', locale: 'he-IL', acceptDownloads: true }); const p = await c.newPage(); p.on('pageerror', e => { if (!/boom-test-error/.test(e.message)) errs.push(e.message); }); p.on('console', m => { if (m.type() === 'error' && !/WebSocket|realtime|ERR_CONNECTION|Failed to load resource/i.test(m.text())) errs.push(m.text()); }); await p.goto(URL); await p.waitForSelector('#app .loginbox, #main', { timeout: 15000 }); return p; };
   const sheet = p => p.locator('.sheet').last();
   const save = async (p, label) => { const n = await p.locator('.sheet').count(); await sheet(p).locator('.sf button', { hasText: label }).click(); for (let i = 0; i < 40; i++) { await p.waitForTimeout(100); if (await p.locator('.sheet').count() < n) break; } await p.waitForTimeout(200); };
+  const sync = P => P.evaluate(async () => { await __lgs.Store.loadRemote(); __lgs.Store.emit(); }); // the local stand-in has no live updates
   const teamLogin = async (p, biz, code) => { await p.fill('#lgBiz', biz); await p.fill('#lgCode', code); await p.click('#loginTeam [type=submit]'); await p.waitForTimeout(900); };
 
   // ---------- admin ----------
@@ -16,14 +17,18 @@ const errs = [];
   log('signed-out visitor sees only the login screen', await A.locator('.loginbox').count() === 1 && await A.locator('#main').count() === 0);
   await A.click('[data-lmode=admin]'); await A.fill('#lgEmail', 'ron@example.com'); await A.fill('#lgPw', 'wrong'); await A.click('#loginAdmin [type=submit]'); await A.waitForTimeout(500);
   log('wrong admin password rejected', /שגויים/.test(await A.locator('#lgErr').innerText()));
-  await A.fill('#lgPw', 'Test-Pass-123'); await A.click('#loginAdmin [type=submit]'); await A.waitForSelector('#main', { timeout: 8000 });
-  log('admin signs in', await A.locator('.top .screen').innerText() === 'העסקים שלי');
+  await A.fill('#lgPw', 'Test-Pass-123'); await A.click('#loginAdmin [type=submit]'); await A.waitForSelector('#mfaForm', { timeout: 8000 }); await A.waitForTimeout(500);
+  log('after the password, the admin must set up an authenticator app (QR shown)', await A.locator('.loginbox img[alt^="קוד QR"]').count() === 1 && await A.locator('#main').count() === 0);
+  await A.fill('#mfaCode', '111111'); await A.click('#mfaForm [type=submit]'); await A.waitForTimeout(600);
+  log('a wrong authenticator code is rejected', /לא נכון/.test(await A.locator('#mfaErr').innerText()));
+  await A.fill('#mfaCode', '123456'); await A.click('#mfaForm [type=submit]'); await A.waitForSelector('#main', { timeout: 8000 });
+  log('admin signs in with password + authenticator code', await A.locator('.top .screen').innerText() === 'העסקים שלי');
   for (const [n, c] of [['קליניקת אור', 'אורית'], ['סטודיו בנייה', 'בני']]) { await A.click('#main >> text=פתיחת עסק'); await sheet(A).locator('[name=name]').fill(n); await sheet(A).locator('[name=contact]').fill(c); await save(A, 'פתיחת עסק'); await A.evaluate(() => location.hash = 'businesses'); await A.waitForTimeout(300); }
   const biz = await A.evaluate(() => Object.values(__lgs.Store.data.biz).map(b => ({ id: b.id, name: b.name, code: (__lgs.Store.data.biz_codes[b.id] || {}).code })));
   const BA = biz.find(b => b.name === 'קליניקת אור'), BB = biz.find(b => b.name === 'סטודיו בנייה');
   log('each business gets a unique code', BA.code && BB.code && BA.code !== BB.code, `${BA.code} / ${BB.code}`);
   const tpl = await A.evaluate(id => Object.values(__lgs.Store.data.forms).filter(f => f.bizId === id).length, BA.id);
-  log('new business receives template questionnaires from the server', tpl === 3);
+  log('new business receives template questionnaires from the server (incl. system feedback form)', tpl >= 3, String(tpl));
   const addPerson = async (bizId, name, role) => { await A.evaluate(id => { __lgs.S.bizId = id; location.hash = 'team'; __lgs.render(); }, bizId); await A.waitForTimeout(300); await A.click('#main >> text=הוספת איש צוות'); await sheet(A).locator('[name=name]').fill(name); await sheet(A).locator('[name=role]').selectOption(role); await save(A, 'שמירה'); };
   await addPerson(BA.id, 'דנה כהן', 'manager'); await addPerson(BA.id, 'יוסי לוי', 'rep'); await addPerson(BB.id, 'מאיה ברק', 'rep');
   const ppl = await A.evaluate(() => Object.values(__lgs.Store.data.people).map(p => ({ id: p.id, name: p.name, code: (__lgs.Store.data.codes[p.id] || {}).code })));
@@ -84,7 +89,7 @@ const errs = [];
   const dTeam = await D.locator('#main').innerText();
   log('manager sees the rep\'s code but not own code, and last login', dTeam.includes(yossi.code) && !dTeam.includes(dana.code) && /כניסה אחרונה/.test(dTeam));
   await D.evaluate(() => location.hash = 'goals'); await D.waitForTimeout(300);
-  log('manager sees team goal read-only', (await D.locator('#main .goalnums').count()) === 1 && (await D.locator('#main button', { hasText: 'יעד חדש' }).count()) === 0);
+  log('manager sees the team goal and can manage goals', (await D.locator('#main .goalnums').count()) === 1 && (await D.locator('#main button', { hasText: 'יעד חדש' }).count()) === 1);
   const dLeads = await D.evaluate(() => Object.values(__lgs.Store.data.leads).length);
   log('manager sees all leads of own business', dLeads === 2, String(dLeads));
   await D.evaluate(() => location.hash = 'leads'); await D.waitForTimeout(300);
@@ -108,9 +113,70 @@ const errs = [];
   // ---------- goal computed on server data ----------
   await R.evaluate(id => location.hash = 'lead-' + id, leadR.id); await R.waitForTimeout(300);
   await R.click('#main >> text=עדכון שיחה'); await sheet(R).locator('[data-stage] button', { hasText: 'נסגרה עסקה' }).click(); await sheet(R).locator('[name=amount]').fill('6000'); await save(R, 'שמירה');
-  await A.reload(); await A.waitForSelector('#main'); await A.evaluate(id => { __lgs.S.bizId = id; location.hash = 'goals'; __lgs.render(); }, BA.id); await A.waitForTimeout(400);
+  await A.reload(); await A.waitForSelector('#main'); await sync(A); await A.evaluate(id => { __lgs.S.bizId = id; location.hash = 'goals'; __lgs.render(); }, BA.id); await A.waitForTimeout(400);
   const g = await A.locator('#main .goalnums').first().innerText();
   log('rep\'s closed deal counts toward the goal Ron sees (6,000 of 40,000 = 15%)', /6,000/.test(g) && /15%/.test(g), g.replace(/\s+/g, ' '));
+
+  // ---------- notifications: rep is notified about an assigned lead ----------
+  await A.evaluate(id => { __lgs.S.bizId = id; location.hash = 'leads'; __lgs.render(); }, BA.id); await A.waitForTimeout(300);
+  await A.click('#main >> text=פנייה חדשה'); await sheet(A).locator('[name=name]').fill('ליד מהאדמין'); await sheet(A).locator('[name=phone]').fill('050-8888888'); await sheet(A).locator('[name=ownerId]').selectOption(yossi.id); await save(A, 'פתיחת פנייה');
+  await R.evaluate(() => Notifs.refresh()); await R.waitForTimeout(500);
+  const badge = await R.locator('[data-bellcount]').first().innerText().catch(() => '');
+  await R.locator('[data-bell]').first().click(); await R.waitForTimeout(300);
+  const nTxt = await sheet(R).innerText();
+  log('rep sees a bell notification about the lead assigned to them', +badge >= 1 && /ליד חדש שויך אליך/.test(nTxt) && /ליד מהאדמין/.test(nTxt), 'badge ' + badge);
+  await sheet(R).locator('[data-nid]').first().click(); await R.waitForTimeout(400);
+  log('tapping a notification opens the lead and marks it read', /lead-/.test(await R.evaluate(() => location.hash)) && await R.evaluate(() => Notifs.unread()) < +badge);
+
+  // ---------- two people save the same lead at the same time: nothing is lost ----------
+  const L2 = await A.evaluate(() => Object.values(__lgs.Store.data.leads).find(l => l.name === 'ליד מהאדמין').id);
+  await R.evaluate(id => location.hash = 'lead-' + id, L2); await R.waitForTimeout(300);
+  await R.click('#main >> text=עדכון שיחה'); await sheet(R).locator('[name=note]').fill('דיברנו, מעוניין'); await sheet(R).locator('[name=next]').fill('הצעת מחיר'); await sheet(R).locator('[data-quick] button', { hasText: 'מחר' }).click();
+  await sync(D); await D.evaluate(id => location.hash = 'lead-' + id, L2); await D.waitForTimeout(400);
+  await D.click('#main >> text=עריכת פרטים'); await sheet(D).locator('[name=notes]').fill('לקוח VIP'); await save(D, 'שמירה');
+  await save(R, 'שמירה');
+  const merged = await A.evaluate(async id => { const { data } = await __lgs.sb().from('leads').select('data').eq('id', id); return data[0].data; }, L2).catch(() => null);
+  const mergedOk = merged ? merged.notes === 'לקוח VIP' && merged.lastSummary === 'דיברנו, מעוניין' && merged.history.some(h => h.type === 'edit') && merged.history.some(h => h.type === 'call') : false;
+  log('rep and manager saved the same lead at once: both changes kept', mergedOk, merged ? `notes=${merged.notes} summary=${merged.lastSummary}` : 'n/a');
+
+  // ---------- manager sets a personal goal; Ron sees history + notification ----------
+  await D.evaluate(() => location.hash = 'goals'); await D.waitForTimeout(300);
+  await D.click('#main >> text=יעד חדש'); await sheet(D).locator('[data-scope] button', { hasText: 'יעד אישי' }).click(); await sheet(D).locator('[name=repId]').selectOption(yossi.id); await sheet(D).locator('[name=metric]').selectOption('count'); await sheet(D).locator('[name=target]').fill('8'); await save(D, 'שמירה');
+  const dGoal = await D.locator('#main', { hasText: 'יעד אישי · יוסי לוי' }).count();
+  await A.evaluate(() => Notifs.refresh()); await A.waitForTimeout(500);
+  const aN = await A.evaluate(() => Notifs.list.map(n => n.title).join(' | '));
+  log('manager sets a personal goal for a rep; Ron is notified', dGoal === 1 && /יעד עודכן/.test(aN), aN.slice(0, 120));
+
+  // ---------- import from Excel (CSV) ----------
+  const csv = '﻿שם,טלפון,מייל,מקור,נציג\nאורנה,052-1111111,,פייסבוק / אינסטגרם,\nבני,052-2222222,,גוגל,יוסי\nכפול,050-8888888,,אתר,\nבלי טלפון,,,,\n';
+  fs.writeFileSync('/tmp/import-test.csv', csv);
+  await D.evaluate(() => location.hash = 'leads'); await D.waitForTimeout(300);
+  await D.click('#main >> text=ייבוא מאקסל'); await sheet(D).locator('[data-impfile]').setInputFiles('/tmp/import-test.csv'); await D.waitForTimeout(600);
+  const plan = await sheet(D).locator('.notice').first().innerText();
+  await sheet(D).locator('[data-go]').click(); await D.waitForTimeout(1200);
+  const imp = await D.evaluate(() => Object.values(__lgs.Store.data.leads).filter(l => l.imported).map(l => [l.name, l.ownerId]));
+  log('import: 2 new leads, the duplicate and the row without contact are skipped, owner from file is matched', imp.length === 2 && imp.some(([n, o]) => n === 'בני' && o === yossi.id), plan.replace(/\s+/g, ' ') + ' ' + JSON.stringify(imp));
+
+  // ---------- feedback, backup, error log ----------
+  await R.evaluate(() => location.hash = 'more'); await R.waitForTimeout(300);
+  await R.click('#main >> text=משוב על המערכת'); await sheet(R).locator('[name=text]').fill('הכפתור של שמירה והבא מעולה'); await save(R, 'שליחה');
+  await R.evaluate(() => setTimeout(() => { throw new Error('boom-test-error'); })); await R.waitForTimeout(800);
+  await A.reload(); await A.waitForSelector('#main'); await sync(A);
+  const bannerBefore = await A.locator('.banner', { hasText: 'גיבוי' }).count();
+  const [bk] = await Promise.all([A.waitForEvent('download', { timeout: 8000 }).catch(() => null), A.locator('.banner [data-act2="backup"]').first().click()]);
+  let bkOk = false; if (bk) { const j = JSON.parse(fs.readFileSync(await bk.path(), 'utf8')); bkOk = j.tables && j.tables.leads && j.tables.leads.length >= 4 && j.tables.people.length >= 3; }
+  await A.waitForTimeout(800); await A.evaluate(() => __lgs.render());
+  log('backup: banner reminds Ron, the file has all data, banner disappears after', bannerBefore === 1 && bkOk && (await A.locator('.banner', { hasText: 'גיבוי' }).count()) === 0);
+  await A.evaluate(() => location.hash = 'feedbackinbox'); await A.waitForTimeout(400);
+  log('Ron reads feedback from the field', /שמירה והבא מעולה/.test(await A.locator('#main').innerText()));
+  await A.evaluate(() => location.hash = 'errors'); await A.waitForTimeout(1200);
+  log('Ron sees errors that happened on a rep\'s phone, and whose', /boom-test-error/.test(await A.locator('#main').innerText()) && /יוסי לוי/.test(await A.locator('#main').innerText()));
+
+  // ---------- rules screen ----------
+  await A.evaluate(id => { __lgs.S.bizId = id; location.hash = 'biz'; __lgs.render(); }, BA.id); await A.waitForTimeout(300);
+  await A.click('#main >> text=הגדרה'); await sheet(A).locator('[data-rk="weekly"]').uncheck(); await sheet(A).locator('[data-rf="noClose:calls"]').fill('12'); await save(A, 'שמירה');
+  const rules = await A.evaluate(id => __lgs.Store.data.biz[id].notifRules, BA.id);
+  log('Ron changes notification rules for a business', rules && rules.weekly.on === false && rules.noClose.calls === 12);
   // logout
   await R.evaluate(() => location.hash = 'more'); await R.waitForTimeout(300); await R.click('#main >> text=יציאה מהמערכת'); await R.waitForTimeout(800);
   await R.reload(); await R.waitForSelector('#app .loginbox, #main');

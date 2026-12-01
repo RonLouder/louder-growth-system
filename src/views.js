@@ -2,7 +2,7 @@
 function navFor(c) {
   if (c.admin) return {
     tabs: [['businesses', 'העסקים', 'home'], ['leads', 'פניות', 'leads'], ['objections', 'התנגדויות', 'obj'], ['more', 'עוד', 'more']],
-    side: [['businesses', 'העסקים שלי'], ['sec', 'העסק הפעיל'], ['dash', 'לוח העסק'], ['leads', 'פניות'], ['objections', 'התנגדויות ותשובות'], ['goals', 'יעדים חודשיים'], ['cycles', 'מחזורי שיפור'], ['forms', 'שאלונים'], ['services', 'שירותים ומוצרים'], ['team', 'צוות'], ['biz', 'כרטיס העסק'], ['sec', 'כללי'], ['templates', 'תבניות כלליות']]
+    side: [['businesses', 'העסקים שלי'], ['sec', 'העסק הפעיל'], ['dash', 'לוח העסק'], ['leads', 'פניות'], ['objections', 'התנגדויות ותשובות'], ['goals', 'יעדים חודשיים'], ['cycles', 'מחזורי שיפור'], ['forms', 'שאלונים'], ['services', 'שירותים ומוצרים'], ['team', 'צוות'], ['biz', 'כרטיס העסק'], ['sec', 'כללי'], ['templates', 'תבניות כלליות'], ['feedbackinbox', 'משוב מהשטח'], ['errors', 'יומן תקלות']]
   };
   if (c.role === 'manager') return {
     tabs: [['dash', 'לוח', 'dash'], ['leads', 'פניות', 'leads'], ['objections', 'התנגדויות', 'obj'], ['more', 'עוד', 'more']],
@@ -13,7 +13,7 @@ function navFor(c) {
     side: [['today', 'היום שלי'], ['leads', 'הפניות שלי'], ['objections', 'התנגדויות ותשובות'], ['services', 'שירותים'], ['forms', 'שאלונים'], ['feedback', 'משוב ומשימות'], ['goals', 'היעד שלי'], ['profile', 'פרופיל אישי']]
   };
 }
-const SCREEN_TITLES = { businesses: 'העסקים שלי', dash: 'לוח העסק', today: 'היום שלי', leads: 'פניות', lead: 'כרטיס פנייה', objections: 'התנגדויות ותשובות', services: 'שירותים ומוצרים', forms: 'שאלונים', goals: 'יעדים חודשיים', cycles: 'מחזורי שיפור', cycle: 'מחזור שיפור', team: 'צוות', biz: 'כרטיס העסק', profile: 'פרופיל אישי', feedback: 'משוב ומשימות', more: 'עוד', templates: 'תבניות כלליות', join: 'הצטרפות' };
+const SCREEN_TITLES = { businesses: 'העסקים שלי', dash: 'לוח העסק', today: 'היום שלי', leads: 'פניות', lead: 'כרטיס פנייה', objections: 'התנגדויות ותשובות', services: 'שירותים ומוצרים', forms: 'שאלונים', goals: 'יעדים חודשיים', cycles: 'מחזורי שיפור', cycle: 'מחזור שיפור', team: 'צוות', biz: 'כרטיס העסק', profile: 'פרופיל אישי', feedback: 'משוב ומשימות', more: 'עוד', templates: 'תבניות כלליות', join: 'הצטרפות', errors: 'יומן תקלות', feedbackinbox: 'משוב מהשטח' };
 const homeOf = c => c.admin ? 'businesses' : c.role === 'manager' ? 'dash' : c.role === 'rep' ? 'today' : 'join';
 function go(r) { if (location.hash !== '#' + r) location.hash = r; else render(); }
 function parseRoute() {
@@ -29,7 +29,7 @@ function render() {
   resolveIdentity();
   const c = ctx(); const r = parseRoute(); S.route = r.name;
   const app = $('#app');
-  if (c.role === 'guest') { app.innerHTML = viewLogin(); bindLogin(); document.title = 'Louder Growth System'; return; }
+  if (c.role === 'guest') { if (S.mfaPending) { app.innerHTML = viewMfa(); bindMfa(); } else { app.innerHTML = viewLogin(); bindLogin(); } document.title = 'Louder Growth System'; return; }
   if (c.admin && !S.bizId) { const first = Store.all('biz').filter(b => b.status !== 'ended').sort((a, b) => (a.createdAt || '').localeCompare(b.createdAt || ''))[0]; if (first) S.bizId = first.id; }
   let html;
   try { html = (VIEWS[r.name] || VIEWS[homeOf(c)])(c, r); } catch (e) { console.error(e); html = `<div class="notice red">שגיאה בהצגת המסך. רעננו את העמוד.</div>`; }
@@ -45,14 +45,16 @@ function shell(c, r, inner) {
   const viewBanner = c.viewing ? `<div class="banner"><span>צפייה כ<b>${esc(c.person.name)}</b> · ${esc(roleLabel(c.role))} · ${esc(b ? b.name : '')}</span><button id="exitView">חזרה לתצוגת מנהל</button></div>` : '';
   const stale = Store.stale ? `<div class="banner warn">לא ניתן להגיע לנתונים כרגע. מה שמוצג עשוי להיות לא מעודכן.</div>` : '';
   const local = Store.mode === 'local' ? `<div class="banner warn">מצב תצוגה מקדימה: הנתונים נשמרים רק בדפדפן הזה.</div>` : '';
-  return `${viewBanner}${stale}${local}<div class="shell">
+  const bAge = c.admin && !c.viewing && Store.mode === 'remote' && Store.ready ? backupAgeDays() : -1;
+  const backupBanner = c.admin && !c.viewing && Store.mode === 'remote' && (bAge === null || bAge >= 7) ? `<div class="banner warn"><span>${bAge === null ? 'עוד לא נעשה גיבוי למערכת.' : `עברו ${bAge} ימים מהגיבוי האחרון.`}</span><button data-act2="backup">גיבוי מלא עכשיו</button></div>` : '';
+  return `${viewBanner}${stale}${local}${backupBanner}<div class="shell">
   <aside class="side" aria-label="ניווט">
     <div class="brandline"><img class="logo" src="${LOGO}" alt="LOUDER"><span class="appname">Louder Growth System</span></div>
     <nav class="nav">${nav.side.map(([k, l]) => k === 'sec' ? `<div class="sec">${esc(l)}</div>` : `<a href="#${k}" class="${cur === k ? 'on' : ''}">${esc(l)}</a>`).join('')}</nav>
     <div class="who">${c.admin ? esc(ADMIN_NAME) + ' · מנהל המערכת' : c.person ? esc(c.person.name) + ' · ' + esc(roleLabel(c.role)) : ''}${Store.mode === 'remote' && !c.viewing ? `<button class="btn sm ghost" data-logout style="margin-top:6px;padding:0">יציאה</button>` : ''}</div>
   </aside>
   <div class="main">
-    <header class="top"><img class="mlogo" src="${LOGO}" alt="LOUDER"><div class="titles"><div class="biz">${esc(bizTitle)}</div><div class="screen">${esc(SCREEN_TITLES[r.name] || '')}</div></div>${r.name !== 'businesses' && r.name !== 'templates' ? switcher : ''}</header>
+    <header class="top"><img class="mlogo" src="${LOGO}" alt="LOUDER"><div class="titles"><div class="biz">${esc(bizTitle)}</div><div class="screen">${esc(SCREEN_TITLES[r.name] || '')}</div></div>${r.name !== 'businesses' && r.name !== 'templates' ? switcher : ''}${c.viewing ? '' : bellHTML()}</header>
     <main class="content" id="main">${inner}</main>
   </div></div>
   <nav class="tabs" aria-label="ניווט ראשי">${nav.tabs.map(([k, l, i]) => `<a href="#${k}" class="${cur === k || (k === 'more' && !nav.tabs.some(t => t[0] === cur)) ? 'on' : ''}">${ico(i, 22)}<span>${esc(l)}</span></a>`).join('')}</nav>`;
@@ -61,6 +63,9 @@ function bindMain(c, r) {
   const sw = $('#bizSwitch'); if (sw) sw.onchange = () => { S.bizId = sw.value; try { localStorage.setItem('lgs-biz', S.bizId); } catch { } S.filters = {}; render(); };
   const ex = $('#exitView'); if (ex) ex.onclick = () => { S.viewAs = null; go('businesses'); };
   $$('[data-logout]').forEach(b => b.onclick = () => Auth.logout());
+  $$('[data-act2="backup"]').forEach(b => b.onclick = () => ACTIONS.backup({}, b));
+  const jf = $('#jumpForm'); if (jf) jf.onsubmit = e => { e.preventDefault(); ACTIONS.jumpBiz(); };
+  updateBell();
   const main = $('#main');
   main.onclick = e => {
     const link = e.target.closest('a'); if (link && !link.dataset.act) return;
@@ -118,7 +123,7 @@ function viewLogin() {
 VIEWS.businesses = c => {
   if (!c.admin) return VIEWS[homeOf(c)](c);
   const all = Store.all('biz').sort((a, b) => (a.status === 'ended') - (b.status === 'ended') || a.name.localeCompare(b.name, 'he'));
-  const head = `<div class="spread"><form class="row" id="jumpForm" style="gap:6px"><input type="text" id="jumpCode" placeholder="מעבר לעסק לפי קוד" aria-label="מעבר לעסק לפי קוד" class="codein" style="width:190px" maxlength="12"><button class="btn sm" data-act="jumpBiz">מעבר</button></form><button class="btn primary" data-act="newBiz">פתיחת עסק</button></div>
+  const head = `<div class="spread"><form class="row" id="jumpForm" style="gap:6px"><input type="text" id="jumpCode" placeholder="מעבר לעסק לפי קוד" aria-label="מעבר לעסק לפי קוד" class="codein" style="width:190px" maxlength="12"><button class="btn sm" data-act="jumpBiz">מעבר</button></form><div class="row"><button class="btn" data-act="backup">גיבוי מלא</button><button class="btn primary" data-act="newBiz">פתיחת עסק</button></div></div>
   <p class="muted small" style="margin:-6px 0 0">${all.length ? `${all.filter(b => b.status === 'active').length} עסקים בליווי פעיל` : ''}</p>`;
   if (!all.length) return head + `<div class="empty"><strong>עדיין לא נפתח עסק</strong>פתחו סביבת עבודה ראשונה עם שם עסק ואיש קשר בלבד. את השאר משלימים בהמשך.</div>`;
   const rows = all.map(b => {
@@ -159,7 +164,7 @@ VIEWS.dash = c => {
     <div class="card stat"><b>${leads.filter(isOpen).length}</b><span>פניות פתוחות</span></div>
     <div class="card stat"><b style="color:${overdue.length ? 'var(--red)' : 'inherit'}">${overdue.length}</b><span>${overdue.length ? `<button class="linknum" data-act="overdueOf" data-id="${b.id}">פניות באיחור — הצגה</button>` : 'פניות באיחור'}</span></div>
     <div class="card stat"><b>${wonM.length}</b><span>עסקאות שנסגרו ב${esc(monthLabel(m))}</span></div></div>
-    <div class="card stack"><div class="spread"><h2>יעד הצוות · ${esc(monthLabel(m))}</h2>${c.admin ? `<button class="btn sm" data-act="go" data-to="goals">ניהול יעדים</button>` : '<span class="chip plain">לקריאה בלבד</span>'}</div>${teamGoal ? goalBlock(teamGoal) : '<p class="muted" style="margin:0">טרם הוגדר יעד</p>'}</div>
+    <div class="card stack"><div class="spread"><h2>יעד הצוות · ${esc(monthLabel(m))}</h2>${c.admin || c.role === 'manager' ? `<button class="btn sm" data-act="go" data-to="goals">ניהול יעדים</button>` : '<span class="chip plain">לקריאה בלבד</span>'}</div>${teamGoal ? goalBlock(teamGoal) : '<p class="muted" style="margin:0">טרם הוגדר יעד</p>'}</div>
     <div class="sect-h"><h2>ביצועי הצוות החודש</h2></div>
     ${people.length ? `<div class="tablewrap"><table><thead><tr><th>שם</th><th>פתוחות</th><th>באיחור</th><th>נסגרו</th><th>שווי</th></tr></thead><tbody>${perRep}</tbody></table></div>` : `<div class="empty">עדיין אין אנשי צוות. ${c.admin || c.role === 'manager' ? 'הוסיפו נציגים במסך הצוות.' : ''}</div>`}
     <div class="grid2">
@@ -203,7 +208,7 @@ VIEWS.leads = c => {
   S.queue = arr.filter(isOpen).map(l => l.id);
   const people = bizPeople(b.id), svcs = Store.all('services').filter(s => s.bizId === b.id);
   const team = c.role !== 'rep';
-  return `<div class="spread"><span class="muted">${arr.length} פניות</span><div class="row">${team ? `<button class="btn" data-act="exportLeads">ייצוא לאקסל</button>` : ''}<button class="btn primary" data-act="newLead">פנייה חדשה</button></div></div>
+  return `<div class="spread"><span class="muted">${arr.length} פניות</span><div class="row">${team ? `<button class="btn" data-act="importLeads">ייבוא מאקסל</button><button class="btn" data-act="exportLeads">ייצוא לאקסל</button>` : ''}<button class="btn primary" data-act="newLead">פנייה חדשה</button></div></div>
   <div class="filters" role="search">
     <input type="search" placeholder="חיפוש שם, טלפון או מייל" value="${esc(f.q || '')}" data-input="fq" aria-label="חיפוש">
     ${team ? `<select data-change="fowner" aria-label="נציג"><option value="">כל הנציגים</option>${people.map(p => opt(p.id, p.name, f.owner)).join('')}</select>` : ''}
@@ -230,6 +235,7 @@ VIEWS.lead = (c, r) => {
       case 'reassign': return `<b>${by}</b> העביר/ה מ${esc(personName(h.from))} ל${esc(personName(h.to))}`;
       case 'reopen': return `<b>${by}</b> פתח/ה מחדש את הפנייה${h.text ? ' · ' + esc(h.text) : ''}`;
       case 'file': return `<b>${by}</b> צירף/ה קובץ: ${esc(h.text)}`;
+      case 'import': return `<b>${by}</b> ייבא/ה את הפנייה מקובץ`;
       case 'edit': return `<b>${by}</b> עדכן/ה פרטים${h.text ? ': ' + esc(h.text) : ''}`;
       case 'amount': return `<b>${by}</b> תיקן/ה סכום עסקה: ${moneyH(h.from, b.currency)} ← ${moneyH(h.to, b.currency)}`;
       default: return esc(h.text || '');
@@ -326,6 +332,7 @@ function goalBlock(g) {
     <div class="goalnums"><div><b>${f(k.target)}</b><span>יעד</span></div><div><b>${f(k.value)}</b><span>ביצוע בפועל</span></div><div><b>${f(k.remaining)}</b><span>יתרה להשלמה</span></div><div><b class="num">${fmtPct(k.pct)}</b><span>השגה</span></div></div>
     <div class="meter ${k.pct >= 100 ? 'done' : ''}"><i style="width:${Math.min(100, k.pct)}%"></i></div>
     ${k.ext ? `<div class="small muted">מקור: ${esc(g.extSource || 'חיצוני')} · עודכן ${esc(fmtDT(g.extAt))}</div>` : ''}
+    ${(g.history || []).length > 1 && ctx().role !== 'rep' ? `<details><summary class="small" style="cursor:pointer">היסטוריית שינויים (${g.history.length})</summary><div class="small muted stack" style="gap:2px;margin-top:6px">${g.history.slice().reverse().map(h => `<span>${esc(fmtDT(h.at))} · ${esc(personName(h.by))} · יעד ${h.metric === 'value' ? esc(money(h.target, b.currency)) : esc(h.target)}${h.archived ? ' · אורכב' : ''}</span>`).join('')}</div></details>` : ''}
     ${k.missing.length ? `<div class="notice amber">נתון חלקי: ל-${k.missing.length} עסקאות חסר סכום. ${k.missing.map(l => `<button class="linknum" data-act="openLead" data-id="${l.id}">${esc(l.name)}</button>`).join(' · ')}</div>` : ''}
   </div>`;
 }
@@ -338,8 +345,8 @@ VIEWS.goals = c => {
   const shown = gs.filter(g => g.month === m);
   const months = [...new Set([thisMonth(b.tz), ...gs.map(g => g.month)])].sort().reverse();
   const ts = topServices(b.id, m);
-  return `<div class="spread"><select data-change="gmonth" style="width:auto" aria-label="חודש">${months.map(x => opt(x, monthLabel(x), m)).join('')}</select>${c.admin ? `<button class="btn primary" data-act="editGoal">יעד חדש</button>` : '<span class="chip plain">היעדים נקבעים על ידי רון · לקריאה בלבד</span>'}</div>
-  ${shown.length ? shown.map(g => `<div class="card stack"><div class="spread"><h2>${g.scope === 'team' ? 'יעד הצוות' : 'יעד אישי · ' + esc(personName(g.repId))} <span class="muted small">· ${g.metric === 'value' ? 'שווי עסקאות שנסגרו' : 'מספר עסקאות שנסגרו'}</span></h2>${c.admin ? `<div class="row"><button class="btn sm" data-act="editGoal" data-id="${g.id}">עריכה</button>${g.source === 'external' ? `<button class="btn sm" data-act="extGoal" data-id="${g.id}">עדכון ביצוע</button>` : ''}</div>` : ''}</div>${goalBlock(g)}</div>`).join('') : `<div class="empty"><strong>טרם הוגדר יעד</strong>${c.admin ? 'הגדירו יעד צוות או יעד אישי לחודש הזה.' : ''}</div>`}
+  return `<div class="spread"><select data-change="gmonth" style="width:auto" aria-label="חודש">${months.map(x => opt(x, monthLabel(x), m)).join('')}</select>${c.admin || c.role === 'manager' ? `<button class="btn primary" data-act="editGoal">יעד חדש</button>` : '<span class="chip plain">לקריאה בלבד</span>'}</div>
+  ${shown.length ? shown.map(g => `<div class="card stack"><div class="spread"><h2>${g.scope === 'team' ? 'יעד הצוות' : 'יעד אישי · ' + esc(personName(g.repId))} <span class="muted small">· ${g.metric === 'value' ? 'שווי עסקאות שנסגרו' : 'מספר עסקאות שנסגרו'}</span></h2>${c.admin || c.role === 'manager' ? `<div class="row"><button class="btn sm" data-act="editGoal" data-id="${g.id}">עריכה</button>${g.source === 'external' ? `<button class="btn sm" data-act="extGoal" data-id="${g.id}">עדכון ביצוע</button>` : ''}</div>` : ''}</div>${goalBlock(g)}</div>`).join('') : `<div class="empty"><strong>טרם הוגדר יעד</strong>${c.admin || c.role === 'manager' ? 'הגדירו יעד צוות או יעד אישי לחודש הזה.' : ''}</div>`}
   ${c.role !== 'rep' ? `<div class="card stack"><h2>שירותים שהובילו ב${esc(monthLabel(m))}</h2>${ts.length ? `<ol style="margin:0;padding-inline-start:20px">${ts.map(x => `<li>${esc(x.s.name)} · <span class="num">${x.n}</span> עסקאות</li>`).join('')}</ol>` : '<p class="muted" style="margin:0">אין עסקאות סגורות עם שירות משויך בחודש הזה.</p>'}</div>` : ''}`;
 };
 
@@ -426,6 +433,7 @@ VIEWS.biz = c => {
   ${(b.statusHistory || []).length ? `<details><summary class="small">היסטוריית סטטוס</summary><div class="small muted">${b.statusHistory.map(h => `${esc(fmtDate(h.at))}: ${esc((BIZ_STATUS[h.status] || [h.status])[0])}`).join(' · ')}</div></details>` : ''}</div>
   <div class="card stack"><div class="spread"><h2>חומרי אבחון</h2>${c.admin ? `<button class="btn sm" data-act="editMat">בקשת חומר</button>` : ''}</div>
   ${mats.length ? `<div class="list">${mats.map(m => `<div class="item"><div class="body"><div class="spread"><span class="name">${esc(m.title)}</span><span class="chip ${MS[m.status][1]}">${MS[m.status][0]}</span></div><div class="meta">${m.owner ? `<span>אחראי: ${esc(m.owner)}</span>` : ''}${m.due ? `<span>עד ${esc(fmtDate(m.due + 'T12:00'))}</span>` : ''}</div>${(m.files || []).length ? filesList(m.files) : ''}</div>${canEdit ? `<button class="btn sm" data-act="editMat" data-id="${m.id}">${c.admin ? 'עדכון' : 'צירוף חומר'}</button>` : ''}</div>`).join('')}</div>` : '<p class="muted" style="margin:0">לא התבקשו חומרים.</p>'}</div>
+  ${c.admin ? `<div class="card stack"><div class="spread"><h2>כללי התראות</h2><button class="btn sm" data-act="notifRules" data-id="${b.id}">הגדרה</button></div><p class="small muted" style="margin:0">מה נשלח לנציגים, לבעל העסק ולך, ומתי. כרגע ${RULES.filter(([k]) => !((b.notifRules || {})[k] && b.notifRules[k].on === false)).length} מתוך ${RULES.length} כללים פעילים.</p></div>` : ''}
   ${c.admin ? `<div class="card stack"><div class="spread"><h2>שלבי מכירה וסיבות אובדן</h2><button class="btn sm" data-act="editStages" data-id="${b.id}">התאמה</button></div><p class="small muted" style="margin:0">${esc(stagesOf(b).map(s => s.label + ' (' + ({ open: 'פתוחה', won: 'נסגרה', lost: 'אבדה' })[s.kind] + ')').join(' · '))}</p><p class="small muted" style="margin:0">סיבות אובדן: ${esc((b.lossReasons || DEFAULT_LOSS).join(' · '))}</p></div>` : ''}`;
 };
 
@@ -444,5 +452,5 @@ VIEWS.templates = c => {
 VIEWS.more = c => {
   const items = navFor(c).side.filter(([k]) => k !== 'sec' && !navFor(c).tabs.some(t => t[0] === k));
   return `<div class="list">${items.map(([k, l]) => `<a class="item clickable" href="#${k}" style="text-decoration:none"><div class="body"><span class="name">${esc(l)}</span></div><span class="muted">‹</span></a>`).join('')}</div>
-  ${Store.mode === 'remote' && !c.viewing ? `<button class="btn" data-logout>יציאה מהמערכת</button>` : ''}<p class="small muted">Louder Growth System · ${c.admin ? esc(ADMIN_NAME) : c.person ? esc(c.person.name) : ''}</p>`;
+  <div class="row">${!c.admin ? `<button class="btn" data-act="sendFeedback">משוב על המערכת</button>` : ''}${Store.mode === 'remote' && !c.viewing ? `<button class="btn" data-bell>התראות</button><button class="btn" data-logout>יציאה מהמערכת</button>` : ''}</div><p class="small muted">Louder Growth System · ${c.admin ? esc(ADMIN_NAME) : c.person ? esc(c.person.name) : ''}</p>`;
 };

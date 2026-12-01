@@ -21,5 +21,5 @@ function renderKeepFocus() {
   if (Store.mode === 'remote') setInterval(() => Auth.checkRevoked(), 60000);
   render();
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => { });
-  window.__lgs = { Store, S, ctx, goalCalc, implStats, cohortState, render, Files, Auth };
+  window.__lgs = { Store, S, ctx, goalCalc, implStats, cohortState, render, Files, Auth, sb: () => sb };
 })();
