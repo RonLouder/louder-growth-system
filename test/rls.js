@@ -58,8 +58,8 @@ let pass = 0, fail = 0, r2; const ok = (n, c, d = '') => { c ? pass++ : fail++; 
   r = await as('dana', `insert into people(id,data) values ('r2',$1)`, [J({ name: 'נציג חדש', role: 'rep', bizId: 'A' })]); ok('manager adds a rep', !r.error, r.error);
   r = await as('dana', `insert into people(id,data) values ('r3',$1)`, [J({ name: 'x', role: 'rep', bizId: 'B' })]); ok('manager cannot add to another business', !!r.error);
   // goals
-  r = await as('ron1', `select whoami() j`); ok('admin password alone (no authenticator code) is not admin', r.rows[0].j.admin === false && r.rows[0].j.adminMfa === true);
-  r = await as('ron1', `select count(*)::int n from leads`); ok('admin without authenticator code sees no data', r.rows[0].n === 0);
+  r = await as('ron1', `select whoami() j`); ok('admin signs in with password only (authenticator step turned off)', r.rows[0].j.admin === true && r.rows[0].j.adminMfa === false);
+  r = await as('ron1', `select count(*)::int n from leads`); ok('admin with password only sees all data', r.rows[0].n > 0);
   r = await as('dana', `insert into goals(id,data) values ('gm',$1)`, [J({ bizId: 'A', scope: 'rep', repId: 'yossi', metric: 'count', target: 3 })]); ok('manager creates a goal for a rep', !r.error, r.error);
   r = await as('dana', `update goals set data = data || '{"target":5}' where id='gm' returning data->'history' h`); ok('goal change is kept in history', r.rows[0] && r.rows[0].h.length === 2 && r.rows[0].h[1].by === 'dana', JSON.stringify(r.rows));
   r = await as('ron', `select count(*)::int n from notifications where recipient='admin' and kind='goalChange'`); ok('Ron is notified when a manager changes a goal', r.rows[0].n === 2);

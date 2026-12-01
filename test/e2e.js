@@ -17,12 +17,8 @@ const errs = [];
   log('signed-out visitor sees only the login screen', await A.locator('.loginbox').count() === 1 && await A.locator('#main').count() === 0);
   await A.click('[data-lmode=admin]'); await A.fill('#lgEmail', 'ron@example.com'); await A.fill('#lgPw', 'wrong'); await A.click('#loginAdmin [type=submit]'); await A.waitForTimeout(500);
   log('wrong admin password rejected', /שגויים/.test(await A.locator('#lgErr').innerText()));
-  await A.fill('#lgPw', 'Test-Pass-123'); await A.click('#loginAdmin [type=submit]'); await A.waitForSelector('#mfaForm', { timeout: 8000 }); await A.waitForTimeout(500);
-  log('after the password, the admin must set up an authenticator app (QR shown)', await A.locator('.loginbox img[alt^="קוד QR"]').count() === 1 && await A.locator('#main').count() === 0);
-  await A.fill('#mfaCode', '111111'); await A.click('#mfaForm [type=submit]'); await A.waitForTimeout(600);
-  log('a wrong authenticator code is rejected', /לא נכון/.test(await A.locator('#mfaErr').innerText()));
-  await A.fill('#mfaCode', '123456'); await A.click('#mfaForm [type=submit]'); await A.waitForSelector('#main', { timeout: 8000 });
-  log('admin signs in with password + authenticator code', await A.locator('.top .screen').innerText() === 'העסקים שלי');
+  await A.fill('#lgPw', 'Test-Pass-123'); await A.click('#loginAdmin [type=submit]'); await A.waitForSelector('#main', { timeout: 8000 });
+  log('admin signs in with email + password', await A.locator('.top .screen').innerText() === 'העסקים שלי');
   for (const [n, c] of [['קליניקת אור', 'אורית'], ['סטודיו בנייה', 'בני']]) { await A.click('#main >> text=פתיחת עסק'); await sheet(A).locator('[name=name]').fill(n); await sheet(A).locator('[name=contact]').fill(c); await save(A, 'פתיחת עסק'); await A.evaluate(() => location.hash = 'businesses'); await A.waitForTimeout(300); }
   const biz = await A.evaluate(() => Object.values(__lgs.Store.data.biz).map(b => ({ id: b.id, name: b.name, code: (__lgs.Store.data.biz_codes[b.id] || {}).code })));
   const BA = biz.find(b => b.name === 'קליניקת אור'), BB = biz.find(b => b.name === 'סטודיו בנייה');

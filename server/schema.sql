@@ -84,15 +84,14 @@ create index if not exists login_log_person on public.login_log (person_id, at d
 create or replace function public.is_admin() returns boolean
 language sql stable security definer set search_path = public as $$
   select coalesce((auth.jwt()->>'is_anonymous')::boolean, false) = false
-     and coalesce(auth.jwt()->>'aal', 'aal1') = 'aal2'
      and exists (select 1 from admin_emails a where lower(a.email) = lower(auth.jwt()->>'email'))
 $$;
--- signed in with the admin password but the authenticator-app step is still missing
+-- authenticator-app step for the admin: turned off at Ron's request (2026-12-01).
+-- To turn it back on: add  and coalesce(auth.jwt()->>'aal', 'aal1') = 'aal2'  to is_admin(),
+-- and make this function return true when that is missing. The app already supports the QR flow.
 create or replace function public.admin_needs_mfa() returns boolean
 language sql stable security definer set search_path = public as $$
-  select coalesce((auth.jwt()->>'is_anonymous')::boolean, false) = false
-     and coalesce(auth.jwt()->>'aal', 'aal1') <> 'aal2'
-     and exists (select 1 from admin_emails a where lower(a.email) = lower(auth.jwt()->>'email'))
+  select false
 $$;
 create or replace function public.my_pid() returns text
 language sql stable security definer set search_path = public as $$
