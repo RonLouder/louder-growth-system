@@ -136,6 +136,14 @@ let pass = 0, fail = 0, r2; const ok = (n, c, d = '') => { c ? pass++ : fail++; 
   await as('ron', `insert into leads(id,data) values ('W1',$1)`, [J({ bizId: 'A', ownerId: 'yossi', name: 'נסגר', stage: 'won', closedAt: iso(-60000), closedBy: 'yossi', rev: 1 })]);
   await c.query(`select notif_tick()`);
   r = await as('dana', `select title from notifications where kind='goal'`); ok('manager is told the team reached 50% of the goal', r.rows.some(x => /50%/.test(x.title)) && !r.rows.some(x => /80%/.test(x.title)), JSON.stringify(r.rows));
+  // closed deal cheers the team — without customer name or amount
+  r = await as('dana', `select title, body from notifications where kind='teamWin'`); ok('when a rep closes a deal the rest of the team is cheered (no customer name)', r.rows.length === 1 && /^🎉 יוסי.* סגר\/ה עסקה!$/.test(r.rows[0].title) && !/נסגר/.test(r.rows[0].body), JSON.stringify(r.rows));
+  r = await as('yossi', `select count(*)::int n from notifications where kind='teamWin'`); ok('the closer is not notified about their own deal', r.rows[0].n === 0);
+  r = await as('maya', `select count(*)::int n from notifications where kind='teamWin'`); ok('another business does not hear about the deal', r.rows[0].n === 0);
+  // daily mission: manager sets it, reps cannot, other business fields stay admin-only
+  r = await as('dana', `update biz set data = data || '{"dailyCalls":12,"name":"שם אחר"}' where id='A' returning data`); ok('manager sets the daily call mission; business name stays admin-only', !r.error && r.rows[0].data.dailyCalls === 12 && r.rows[0].data.name === 'קליניקה', r.error || JSON.stringify(r.rows[0] && r.rows[0].data));
+  r = await as('dana', `update biz set data = data || '{"dailyCalls":5000}' where id='A' returning data`); ok('nonsense mission values are ignored', r.rows[0].data.dailyCalls === 12);
+  r = await as('yossi', `update biz set data = data || '{"dailyCalls":1}' where id='A' returning data`); ok('a rep cannot change the mission', r.rows.length === 0);
   // quiet hours
   r = await c.query(`select in_quiet('A', '2026-12-04 14:00:00+02') a, in_quiet('A', '2026-12-04 16:00:00+02') b, in_quiet('A', '2026-12-05 19:00:00+02') c, in_quiet('A', '2026-12-05 20:30:00+02') d, in_quiet('A', '2026-12-02 22:00:00+02') e, in_quiet('A', '2026-12-02 07:59:00+02') f, in_quiet('A', '2026-12-02 08:00:00+02') g`);
   const q = r.rows[0]; ok('quiet hours: night and Friday 15:00 to Saturday 20:00', !q.a && q.b && q.c && !q.d && q.e && q.f && !q.g, JSON.stringify(q));

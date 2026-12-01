@@ -281,9 +281,9 @@ function openCallUpdate(id, queueName) {
         if (k === 'open' && (!dr.next || !dr.nextAt)) { err.textContent = 'בפנייה פתוחה צריך לקבוע פעולה הבאה ומועד.'; return; }
         if (k === 'won' && measuresValue(l.bizId) && !(Number(dr.amount) > 0)) { err.textContent = 'הזינו את סכום העסקה בפועל.'; return; }
         if (k === 'lost' && !dr.reason) { err.textContent = 'בחרו סיבת אובדן.'; return; }
-        let otherEdit = null;
+        let otherEdit = null, wasWon = false;
         const build = cur => {
-          const t = nowISO(); const prev = stageOf(cur); const to = stages.find(s => s.key === dr.stage);
+          const t = nowISO(); const prev = stageOf(cur); const to = stages.find(s => s.key === dr.stage); wasWon = prev.kind === 'won';
           if ((cur.rev || 0) !== dr.baseRev && cur.updatedBy && cur.updatedBy !== actorId()) otherEdit = cur.updatedBy;
           const u = { ...cur, stage: dr.stage, updatedAt: t, updatedBy: actorId() };
           if (dr.note) u.lastSummary = dr.note;
@@ -306,7 +306,9 @@ function openCallUpdate(id, queueName) {
         try {
           await Store.mutate('leads', id, build);
           delete S.drafts[id]; try { sessionStorage.setItem('lgs-drafts', JSON.stringify(S.drafts)); } catch { }
-          api.close(); toast(otherEdit ? `נשמר. שימו לב: ${personName(otherEdit)} עדכן/ה את הפנייה לפני רגע, והעדכון שלך נוסף אחרי שלו.` : 'נשמר');
+          api.close();
+          if (k === 'won' && !wasWon) Fun.celebrate('win', Number(dr.amount) ? money(Number(dr.amount), (bizOf(Store.get('leads', id).bizId) || {}).currency) : ''); else checkWins(ctx());
+          toast(otherEdit ? `נשמר. שימו לב: ${personName(otherEdit)} עדכן/ה את הפנייה לפני רגע, והעדכון שלך נוסף אחרי שלו.` : 'נשמר');
           if (goNext && nextId && Store.get('leads', nextId)) { if (S.route === 'lead') go('lead-' + nextId); openCallUpdate(nextId, queueName); }
         } catch (e) { err.textContent = errText(e); }
       };

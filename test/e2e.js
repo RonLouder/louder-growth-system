@@ -112,6 +112,9 @@ const errs = [];
   await A.reload(); await A.waitForSelector('#main'); await sync(A); await A.evaluate(id => { __lgs.S.bizId = id; location.hash = 'goals'; __lgs.render(); }, BA.id); await A.waitForTimeout(400);
   const g = await A.locator('#main .goalnums').first().innerText();
   log('rep\'s closed deal counts toward the goal Ron sees (6,000 of 40,000 = 15%)', /6,000/.test(g) && /15%/.test(g), g.replace(/\s+/g, ' '));
+  await D.evaluate(() => Notifs.refresh()); await D.waitForTimeout(400);
+  const cheer = await D.evaluate(() => Notifs.list.filter(n => n.kind === 'teamWin').map(n => n.title + ' | ' + n.body).join(' / '));
+  log('the manager gets a team cheer for the rep\'s deal, without customer or amount', /סגר\/ה עסקה/.test(cheer) && !/6,000|6000/.test(cheer), cheer);
 
   // ---------- notifications: rep is notified about an assigned lead ----------
   await A.evaluate(id => { __lgs.S.bizId = id; location.hash = 'leads'; __lgs.render(); }, BA.id); await A.waitForTimeout(300);

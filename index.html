@@ -238,6 +238,39 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--ink);outline-off
 .bell{position:relative;flex:none}
 .bellcount{position:absolute;top:4px;inset-inline-end:2px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--red);color:#fff;font-size:11px;font-weight:700;line-height:18px;text-align:center;font-variant-numeric:tabular-nums}
 .banner button[data-act2]{background:var(--amber);color:#fff}
+/* ---------- motivation (LOUDER warm gradient as the only accent) ---------- */
+:root{--hot:linear-gradient(90deg,#FFB38A,#FF7A2F 35%,#E8343A 70%,#B0175E);--hot-rtl:linear-gradient(270deg,#FFB38A,#FF7A2F 35%,#E8343A 70%,#B0175E)}
+.hero{position:relative;overflow:hidden;display:flex;align-items:center;gap:18px;background:#0d0d0e;color:#fff;border-radius:16px;padding:18px 20px}
+.hero::after{content:"";position:absolute;inset-inline-end:-80px;top:-90px;width:260px;height:260px;border-radius:50%;background:radial-gradient(circle,rgba(255,122,47,.38),rgba(232,52,58,.18) 45%,transparent 70%);pointer-events:none}
+.hero>*{position:relative;z-index:1}
+.ring{--p:0;flex:none;width:112px;height:112px;border-radius:50%;display:grid;place-items:center;
+  background:conic-gradient(#FFB38A 0%,#FF7A2F calc(var(--p)*.4%),#E8343A calc(var(--p)*.75%),#B0175E calc(var(--p)*1%),rgba(255,255,255,.13) calc(var(--p)*1%))}
+.ring>div{width:90px;height:90px;border-radius:50%;background:#0d0d0e;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;line-height:1.15}
+.ring b{font-size:26px;font-weight:800}
+.ring span{font-size:11px;color:rgba(255,255,255,.66);margin-top:2px;max-width:70px}
+.hero-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+.hero .mission{font-size:15px;color:rgba(255,255,255,.8)}
+.hero .mission b{font-size:30px;font-weight:800;color:#fff}
+.hero .mission span{font-size:18px;color:rgba(255,255,255,.55);margin-inline-end:6px}
+.hero-note{color:rgba(255,255,255,.7)}
+.streak{font-weight:800;font-size:14px;background:var(--hot);-webkit-background-clip:text;background-clip:text;color:transparent;white-space:nowrap}
+.meter.hot{background:rgba(255,255,255,.14);height:10px}
+.meter.hot i,.meter.hot.done i{background:var(--hot-rtl)}
+.hero .meter.hot.done{box-shadow:0 0 14px rgba(255,122,47,.55)}
+@media (max-width:420px){.hero{gap:14px;padding:16px}.ring{width:96px;height:96px}.ring>div{width:76px;height:76px}.ring b{font-size:22px}.hero .mission b{font-size:26px}}
+.board .brow{display:grid;grid-template-columns:30px 1fr;gap:10px;align-items:center}
+.board .bmed{font-size:20px;text-align:center}
+.board .bmain{display:flex;flex-direction:column;gap:5px;min-width:0}
+.bbar{height:6px;border-radius:3px;background:var(--grey-bg);overflow:hidden}
+.bbar i{display:block;height:100%;border-radius:3px;background:var(--hot-rtl)}
+.board .bmain .spread>span{font-weight:700}
+canvas.confetti{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:9998}
+.cele{position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;z-index:9999}
+.cele>div{display:flex;flex-direction:column;align-items:center;gap:4px;background:#0d0d0e;border-radius:22px;padding:18px 34px;box-shadow:0 20px 60px rgba(0,0,0,.35),0 0 0 1px rgba(255,255,255,.06);animation:celePop 2.2s cubic-bezier(.2,.9,.3,1.3) forwards}
+.cele span{font-size:40px;font-weight:900;background:var(--hot);-webkit-background-clip:text;background-clip:text;color:transparent;line-height:1.2}
+.cele small{color:rgba(255,255,255,.75);font-size:15px}
+@keyframes celePop{0%{transform:scale(.35);opacity:0}14%{transform:scale(1.08);opacity:1}24%{transform:scale(1)}82%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(.96)}}
+@media (prefers-reduced-motion:reduce){.cele>div{animation:none}}
 
 </style>
 </head>
@@ -964,6 +997,7 @@ VIEWS.dash = c => {
     <div class="card stat"><b style="color:${overdue.length ? 'var(--red)' : 'inherit'}">${overdue.length}</b><span>${overdue.length ? `<button class="linknum" data-act="overdueOf" data-id="${b.id}">פניות באיחור — הצגה</button>` : 'פניות באיחור'}</span></div>
     <div class="card stat"><b>${wonM.length}</b><span>עסקאות שנסגרו ב${esc(monthLabel(m))}</span></div></div>
     <div class="card stack"><div class="spread"><h2>יעד הצוות · ${esc(monthLabel(m))}</h2>${c.admin || c.role === 'manager' ? `<button class="btn sm" data-act="go" data-to="goals">ניהול יעדים</button>` : '<span class="chip plain">לקריאה בלבד</span>'}</div>${teamGoal ? goalBlock(teamGoal) : '<p class="muted" style="margin:0">טרם הוגדר יעד</p>'}</div>
+    ${c.admin || c.role === 'manager' ? boardHTML(b) : ''}
     <div class="sect-h"><h2>ביצועי הצוות החודש</h2></div>
     ${people.length ? `<div class="tablewrap"><table><thead><tr><th>שם</th><th>פתוחות</th><th>באיחור</th><th>נסגרו</th><th>שווי</th></tr></thead><tbody>${perRep}</tbody></table></div>` : `<div class="empty">עדיין אין אנשי צוות. ${c.admin || c.role === 'manager' ? 'הוסיפו נציגים במסך הצוות.' : ''}</div>`}
     <div class="grid2">
@@ -984,7 +1018,9 @@ VIEWS.today = c => {
   S.queue = [...over, ...today, ...newOnes].map(l => l.id);
   const sec = (t, arr, extra = '') => arr.length ? `<div class="sect-h"><h2>${t} <span class="muted num">(${arr.length})</span></h2>${extra}</div><div class="list">${arr.map(l => leadRow(l, { queue: 'today' })).join('')}</div>` : '';
   const done = !over.length && !today.length && !newOnes.length;
+  checkWins(c);
   return `<div class="spread"><p class="muted" style="margin:0">${new Date().toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'long' })}</p><button class="btn" data-act="newLead">פנייה חדשה</button></div>
+    ${heroHTML(c)}
     ${done ? `<div class="empty"><strong>סיימת את כל הפעולות להיום</strong>פניות חדשות ופולואפים שייקבעו יופיעו כאן.</div>` : ''}
     ${sec('באיחור', over)}${sec('פעולות להיום', today)}${sec('פניות חדשות שממתינות למענה', newOnes)}`;
 };
@@ -1146,6 +1182,7 @@ VIEWS.goals = c => {
   const ts = topServices(b.id, m);
   return `<div class="spread"><select data-change="gmonth" style="width:auto" aria-label="חודש">${months.map(x => opt(x, monthLabel(x), m)).join('')}</select>${c.admin || c.role === 'manager' ? `<button class="btn primary" data-act="editGoal">יעד חדש</button>` : '<span class="chip plain">לקריאה בלבד</span>'}</div>
   ${shown.length ? shown.map(g => `<div class="card stack"><div class="spread"><h2>${g.scope === 'team' ? 'יעד הצוות' : 'יעד אישי · ' + esc(personName(g.repId))} <span class="muted small">· ${g.metric === 'value' ? 'שווי עסקאות שנסגרו' : 'מספר עסקאות שנסגרו'}</span></h2>${c.admin || c.role === 'manager' ? `<div class="row"><button class="btn sm" data-act="editGoal" data-id="${g.id}">עריכה</button>${g.source === 'external' ? `<button class="btn sm" data-act="extGoal" data-id="${g.id}">עדכון ביצוע</button>` : ''}</div>` : ''}</div>${goalBlock(g)}</div>`).join('') : `<div class="empty"><strong>טרם הוגדר יעד</strong>${c.admin || c.role === 'manager' ? 'הגדירו יעד צוות או יעד אישי לחודש הזה.' : ''}</div>`}
+  ${c.admin || c.role === 'manager' ? `<div class="card spread"><div><b>משימת היום לנציגים</b><div class="small muted"><span class="num">${missionTarget(b.id)}</span> עדכוני שיחה ביום · מי שמשלים ימים ברצף צובר רצף 🔥</div></div><button class="btn sm" data-act="editMission">שינוי</button></div>` : ''}
   ${c.role !== 'rep' ? `<div class="card stack"><h2>שירותים שהובילו ב${esc(monthLabel(m))}</h2>${ts.length ? `<ol style="margin:0;padding-inline-start:20px">${ts.map(x => `<li>${esc(x.s.name)} · <span class="num">${x.n}</span> עסקאות</li>`).join('')}</ol>` : '<p class="muted" style="margin:0">אין עסקאות סגורות עם שירות משויך בחודש הזה.</p>'}</div>` : ''}`;
 };
 
@@ -1251,7 +1288,7 @@ VIEWS.templates = c => {
 VIEWS.more = c => {
   const items = navFor(c).side.filter(([k]) => k !== 'sec' && !navFor(c).tabs.some(t => t[0] === k));
   return `<div class="list">${items.map(([k, l]) => `<a class="item clickable" href="#${k}" style="text-decoration:none"><div class="body"><span class="name">${esc(l)}</span></div><span class="muted">‹</span></a>`).join('')}</div>
-  <div class="row">${!c.admin ? `<button class="btn" data-act="sendFeedback">משוב על המערכת</button>` : ''}${Store.mode === 'remote' && !c.viewing ? `<button class="btn" data-bell>התראות</button><button class="btn" data-logout>יציאה מהמערכת</button>` : ''}</div><p class="small muted">Louder Growth System · ${c.admin ? esc(ADMIN_NAME) : c.person ? esc(c.person.name) : ''}</p>`;
+  <div class="row">${!c.admin ? `<button class="btn" data-act="sendFeedback">משוב על המערכת</button>` : ''}<button class="btn" data-act="toggleSound">${Fun.soundOn() ? '🔊 צלילי חגיגה: פועלים' : '🔇 צלילי חגיגה: כבויים'}</button>${c.admin ? `<button class="btn" data-act="testCelebrate">🎉 הדגמת חגיגה</button>` : ''}${Store.mode === 'remote' && !c.viewing ? `<button class="btn" data-bell>התראות</button><button class="btn" data-logout>יציאה מהמערכת</button>` : ''}</div><p class="small muted">Louder Growth System · ${c.admin ? esc(ADMIN_NAME) : c.person ? esc(c.person.name) : ''}</p>`;
 };
 
 /* ================= actions (all edits happen in sheets) ================= */
@@ -1537,9 +1574,9 @@ function openCallUpdate(id, queueName) {
         if (k === 'open' && (!dr.next || !dr.nextAt)) { err.textContent = 'בפנייה פתוחה צריך לקבוע פעולה הבאה ומועד.'; return; }
         if (k === 'won' && measuresValue(l.bizId) && !(Number(dr.amount) > 0)) { err.textContent = 'הזינו את סכום העסקה בפועל.'; return; }
         if (k === 'lost' && !dr.reason) { err.textContent = 'בחרו סיבת אובדן.'; return; }
-        let otherEdit = null;
+        let otherEdit = null, wasWon = false;
         const build = cur => {
-          const t = nowISO(); const prev = stageOf(cur); const to = stages.find(s => s.key === dr.stage);
+          const t = nowISO(); const prev = stageOf(cur); const to = stages.find(s => s.key === dr.stage); wasWon = prev.kind === 'won';
           if ((cur.rev || 0) !== dr.baseRev && cur.updatedBy && cur.updatedBy !== actorId()) otherEdit = cur.updatedBy;
           const u = { ...cur, stage: dr.stage, updatedAt: t, updatedBy: actorId() };
           if (dr.note) u.lastSummary = dr.note;
@@ -1562,7 +1599,9 @@ function openCallUpdate(id, queueName) {
         try {
           await Store.mutate('leads', id, build);
           delete S.drafts[id]; try { sessionStorage.setItem('lgs-drafts', JSON.stringify(S.drafts)); } catch { }
-          api.close(); toast(otherEdit ? `נשמר. שימו לב: ${personName(otherEdit)} עדכן/ה את הפנייה לפני רגע, והעדכון שלך נוסף אחרי שלו.` : 'נשמר');
+          api.close();
+          if (k === 'won' && !wasWon) Fun.celebrate('win', Number(dr.amount) ? money(Number(dr.amount), (bizOf(Store.get('leads', id).bizId) || {}).currency) : ''); else checkWins(ctx());
+          toast(otherEdit ? `נשמר. שימו לב: ${personName(otherEdit)} עדכן/ה את הפנייה לפני רגע, והעדכון שלך נוסף אחרי שלו.` : 'נשמר');
           if (goNext && nextId && Store.get('leads', nextId)) { if (S.route === 'lead') go('lead-' + nextId); openCallUpdate(nextId, queueName); }
         } catch (e) { err.textContent = errText(e); }
       };
@@ -1995,6 +2034,7 @@ const Notifs = {
       this.ch = sb.channel('lgs-notif').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications' }, p => {
         if (!p.new || this.list.some(n => n.id === p.new.id)) return;
         this.list.unshift(p.new); toast('🔔 ' + p.new.title); updateBell();
+        if (p.new.kind === 'teamWin') Fun.celebrate('team');
       }).subscribe();
     } catch { }
   },
@@ -2095,6 +2135,7 @@ const RULES = [
   ['bizOverdue', 'הרבה פניות באיחור בעסק', 'אתה', 'count', 'פניות'],
   ['review', 'יום לפני בדיקה במחזור שיפור', 'אתה'],
   ['feedback', 'משוב חדש על המערכת', 'אתה'],
+  ['teamWin', 'חגיגה לצוות כשמישהו סוגר עסקה (בלי שם הלקוח וסכום)', 'כל הצוות'],
   ['quiet', 'שעות שקטות (לילה ושבת)', 'כולם']];
 const RULE_DEFAULTS = { due: { minutes: 15 }, morning: { time: '08:30' }, noResp: { minutes: 60 }, overdueDay: { hours: 24 }, noClose: { calls: 10 }, bizOverdue: { count: 5 } };
 ACTIONS.notifRules = d => {
@@ -2290,6 +2331,173 @@ ACTIONS.importLeads = () => {
     }
   });
 };
+
+/* ================= motivation: celebrations, daily mission, streak, team ranking ================= */
+const HOT = ['#FFB38A', '#FF7A2F', '#E8343A', '#B0175E'];
+const Fun = {
+  ac: null,
+  soundOn() { try { return localStorage.getItem('lgs-sound') !== 'off'; } catch { return true; } },
+  setSound(on) { try { localStorage.setItem('lgs-sound', on ? 'on' : 'off'); } catch { } },
+  once(key) { try { if (localStorage.getItem(key)) return false; localStorage.setItem(key, '1'); return true; } catch { return true; } },
+  calm() { return !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); },
+  // browsers only allow sound after a tap, so the audio engine is woken on every tap
+  unlock() {
+    try {
+      if (!this.ac) { const A = window.AudioContext || window.webkitAudioContext; if (A) this.ac = new A(); }
+      if (this.ac && this.ac.state === 'suspended') this.ac.resume();
+    } catch { }
+  },
+  tone(notes, step = 0.09, vol = 0.12) {
+    if (!this.soundOn() || !this.ac) return;
+    try {
+      const t0 = this.ac.currentTime + 0.02;
+      notes.forEach((f, i) => {
+        const o = this.ac.createOscillator(), g = this.ac.createGain(); o.type = 'triangle'; o.frequency.value = f;
+        const t = t0 + i * step; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0008, t + step * 2.4);
+        o.connect(g); g.connect(this.ac.destination); o.start(t); o.stop(t + step * 2.6);
+      });
+    } catch { }
+  },
+  confetti(n = 140, fromTop = false) {
+    if (this.calm()) return;
+    const cv = document.createElement('canvas'); cv.className = 'confetti'; cv.setAttribute('aria-hidden', 'true');
+    const W = cv.width = innerWidth, H = cv.height = innerHeight; document.body.appendChild(cv);
+    const x = cv.getContext('2d'); const cols = [...HOT, '#0d0d0e', '#ffffff'];
+    const ps = Array.from({ length: n }, () => fromTop
+      ? { x: Math.random() * W, y: -20 - Math.random() * H * 0.3, vx: (Math.random() - .5) * 2, vy: 2 + Math.random() * 3 }
+      : { x: W / 2 + (Math.random() - .5) * 80, y: H * 0.62, vx: (Math.random() - .5) * 15, vy: -9 - Math.random() * 11 });
+    ps.forEach(p => { p.c = cols[(Math.random() * cols.length) | 0]; p.w = 6 + Math.random() * 6; p.h = 8 + Math.random() * 8; p.r = Math.random() * 6; p.vr = (Math.random() - .5) * .35; });
+    const end = performance.now() + 2600;
+    const frame = now => {
+      x.clearRect(0, 0, W, H);
+      for (const p of ps) {
+        p.vy += 0.32; p.vx *= 0.99; p.x += p.vx; p.y += p.vy; p.r += p.vr;
+        x.save(); x.translate(p.x, p.y); x.rotate(p.r); x.fillStyle = p.c; x.globalAlpha = Math.max(0, Math.min(1, (end - now) / 600));
+        if (p.c === '#ffffff') { x.strokeStyle = '#0d0d0e'; x.lineWidth = 1; x.strokeRect(-p.w / 2, -p.h / 2, p.w, p.h); }
+        x.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); x.restore();
+      }
+      if (now < end) requestAnimationFrame(frame); else cv.remove();
+    };
+    requestAnimationFrame(frame);
+  },
+  banner(text, sub = '') {
+    const d = document.createElement('div'); d.className = 'cele'; d.setAttribute('role', 'status');
+    d.innerHTML = `<div><span>${esc(text)}</span>${sub ? `<small>${esc(sub)}</small>` : ''}</div>`;
+    document.body.appendChild(d); setTimeout(() => d.remove(), 2200);
+  },
+  celebrate(kind, sub = '') {
+    if (kind === 'win') { this.confetti(170); this.tone([523, 659, 784, 1047, 1319], 0.085); this.banner('סגירה! 🎉', sub); }
+    else if (kind === 'goal') { this.confetti(200); this.tone([392, 523, 659, 784, 1047], 0.1); this.banner('היעד הושג! 🏆', sub); }
+    else if (kind === 'mission') { this.confetti(90); this.tone([659, 880, 1175], 0.08); this.banner('משימת היום הושלמה 🔥', sub); }
+    else if (kind === 'step') { this.confetti(60); this.tone([587, 784], 0.09); toast(sub); }
+    else if (kind === 'team') { this.confetti(70, true); this.tone([784, 1047], 0.07, 0.07); }
+  }
+};
+document.addEventListener('pointerdown', () => Fun.unlock(), { passive: true });
+
+/* ---------- daily mission + streak ---------- */
+const dayKey = d => { const x = new Date(d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
+const missionTarget = bizId => Number((bizOf(bizId) || {}).dailyCalls) || 8;
+function callsByDay(pid, bizId, since = null) {
+  const m = {};
+  for (const l of Store.all('leads')) {
+    if (l.bizId !== bizId) continue;
+    for (const h of l.history || []) if (h.type === 'call' && h.by === pid && h.t && (!since || new Date(h.t) >= since)) { const k = dayKey(h.t); m[k] = (m[k] || 0) + 1; }
+  }
+  return m;
+}
+// days in a row the mission was completed; Friday/Saturday never break the streak (but count when completed)
+function streakOf(counts, target) {
+  const d = new Date(); let n = (counts[dayKey(d)] || 0) >= target ? 1 : 0;
+  for (let i = 1; i < 180; i++) {
+    const x = addDays(d, -i); const ok = (counts[dayKey(x)] || 0) >= target;
+    if (ok) n++; else if (x.getDay() === 5 || x.getDay() === 6) continue; else break;
+  }
+  return n;
+}
+function myMonthGoal(c) {
+  const b = bizOf(c.bizId); if (!b) return null;
+  return Store.all('goals').find(g => g.bizId === b.id && g.month === thisMonth(b.tz) && g.scope === 'rep' && g.repId === c.personId && !g.archived) || null;
+}
+// celebrate the first time the mission is done today, and each goal milestone once
+function checkWins(c) {
+  if (!c || !c.personId || !c.bizId) return;
+  const t = missionTarget(c.bizId), done = (callsByDay(c.personId, c.bizId)[dayKey(new Date())] || 0);
+  if (done >= t && Fun.once(`lgs-mission:${c.personId}:${dayKey(new Date())}`)) { setTimeout(() => Fun.celebrate('mission', `${done} עדכוני שיחה היום`), 250); return; }
+  const g = myMonthGoal(c); if (!g) return;
+  const p = goalCalc(g).pct; const hit = [100, 80, 50].find(x => p >= x); if (!hit) return;
+  const key = `lgs-goalstep:${g.id}:${g.month}`; let seen = 0; try { seen = Number(localStorage.getItem(key)) || 0; } catch { }
+  if (hit > seen) {
+    try { localStorage.setItem(key, String(hit)); } catch { }
+    setTimeout(() => hit === 100 ? Fun.celebrate('goal', 'יעד החודש שלך הושלם') : Fun.celebrate('step', `🚀 הגעת ל־${hit}% מהיעד החודשי שלך`), 350);
+  }
+}
+function heroHTML(c) {
+  const b = bizOf(c.bizId) || {}; const t = missionTarget(c.bizId);
+  const counts = callsByDay(c.personId, c.bizId); const done = counts[dayKey(new Date())] || 0; const st = streakOf(counts, t);
+  const g = myMonthGoal(c); const k = g ? goalCalc(g) : null;
+  const wins = Store.all('leads').filter(l => l.bizId === c.bizId && isWon(l) && l.closedBy === c.personId && l.closedAt && monthOf(l.closedAt, b.tz) === thisMonth(b.tz)).length;
+  const ring = k ? `<div class="ring" style="--p:${Math.min(100, Math.round(k.pct))}" role="img" aria-label="השגת היעד החודשי ${fmtPct(k.pct)}"><div><b class="num">${Math.round(k.pct)}%</b><span>מהיעד החודשי</span></div></div>`
+    : `<div class="ring" style="--p:${wins ? 100 : 0}" role="img" aria-label="${wins} עסקאות החודש"><div><b class="num">${wins}</b><span>עסקאות החודש</span></div></div>`;
+  const left = Math.max(0, t - done);
+  return `<div class="hero">${ring}<div class="hero-body">
+    <div class="spread"><b>משימת היום</b><span class="streak">${st ? `🔥 ${st} ${st === 1 ? 'יום' : 'ימים'} ברצף` : '🔥 התחילו רצף היום'}</span></div>
+    <div class="mission"><b class="num">${done}</b><span class="num">/${t}</span> עדכוני שיחה</div>
+    <div class="meter hot ${done >= t ? 'done' : ''}"><i style="width:${Math.min(100, Math.round(done / t * 100))}%"></i></div>
+    <div class="small hero-note">${done >= t ? 'המשימה הושלמה. כל שיחה נוספת היא בונוס 💪' : left === t ? 'כל עדכון שיחה מקדם אתכם למשימה' : `עוד ${left} ומשלימים את משימת היום`}</div>
+  </div></div>`;
+}
+
+/* ---------- team ranking (manager + Ron only) ---------- */
+const fmtMins = m => m == null ? '—' : m < 60 ? `${Math.round(m)} דק׳` : m < 48 * 60 ? `${(Math.round(m / 6) / 10).toLocaleString('he-IL')} שע׳` : `${Math.round(m / 1440)} ימים`;
+function teamBoard(b) {
+  const now = new Date(); const ws = dayStart(addDays(now, -now.getDay()));
+  const leads = Store.all('leads').filter(l => l.bizId === b.id);
+  const rows = bizPeople(b.id).map(p => {
+    const wins = leads.filter(l => isWon(l) && l.closedBy === p.id && l.closedAt && new Date(l.closedAt) >= ws).length;
+    let calls = 0; for (const l of leads) for (const h of l.history || []) if (h.type === 'call' && h.by === p.id && h.t && new Date(h.t) >= ws) calls++;
+    const rt = leads.filter(l => l.ownerId === p.id && l.createdAt && new Date(l.createdAt) >= ws && !l.imported).map(l => {
+      const f = (l.history || []).find(h => h.type === 'call' && h.t); return f ? (new Date(f.t) - new Date(l.createdAt)) / 60000 : null;
+    }).filter(v => v != null && v >= 0).sort((a, x) => a - x);
+    const resp = rt.length ? rt[Math.floor((rt.length - 1) / 2)] : null;
+    return { p, wins, calls, resp };
+  }).filter(r => r.p.role === 'rep' || r.wins || r.calls);
+  return rows;
+}
+function boardHTML(b) {
+  const metric = S.filters.board || 'wins'; const rows = teamBoard(b);
+  if (!rows.length) return '';
+  const val = r => r[metric];
+  const sorted = rows.slice().sort((a, x) => metric === 'resp' ? ((a.resp ?? 1e12) - (x.resp ?? 1e12)) : (val(x) - val(a)));
+  const max = Math.max(1, ...rows.map(r => metric === 'resp' ? 0 : val(r)));
+  const best = metric === 'resp' ? Math.min(...rows.map(r => r.resp ?? 1e12)) : 0;
+  const medal = i => ['🥇', '🥈', '🥉'][i] || `<span class="num muted">${i + 1}</span>`;
+  const show = r => metric === 'resp' ? fmtMins(r.resp) : `<span class="num">${val(r)}</span>`;
+  const width = r => metric === 'resp' ? (r.resp == null ? 0 : Math.max(8, Math.round(best / Math.max(r.resp, 1) * 100))) : Math.round(val(r) / max * 100);
+  const has = r => metric === 'resp' ? r.resp != null : val(r) > 0;
+  return `<div class="card stack board"><div class="spread"><h2>דירוג הצוות השבוע</h2><select data-change="board" style="width:auto" aria-label="לפי">${opt('wins', 'סגירות', metric)}${opt('calls', 'עדכוני שיחה', metric)}${opt('resp', 'זמן תגובה ראשונה', metric)}</select></div>
+    <div class="stack" style="gap:10px">${sorted.map((r, i) => `<div class="brow"><span class="bmed">${has(r) ? medal(i) : '<span class="muted">·</span>'}</span><div class="bmain"><div class="spread"><b>${esc(r.p.name)}</b><span>${show(r)}</span></div><div class="bbar"><i style="width:${width(r)}%"></i></div></div></div>`).join('')}</div>
+    <p class="small muted" style="margin:0">מתחיל מחדש בכל יום ראשון. ${metric === 'resp' ? 'זמן תגובה: מפתיחת הפנייה ועד עדכון השיחה הראשון (חציון, בלי פניות מיובאות).' : ''} רק אתה ומנהל העסק רואים את הדירוג.</p></div>`;
+}
+INPUTS.board = el => { S.filters.board = el.value; render(); };
+
+/* ---------- settings ---------- */
+ACTIONS.editMission = () => {
+  const b = activeBiz(); if (!b) return;
+  const s = openSheet({
+    title: 'משימת היום לנציגים', short: true,
+    body: `<p class="small muted" style="margin:0">כמה עדכוני שיחה ביום נציג צריך לעשות כדי "להשלים את המשימה". מי שמשלים כמה ימים ברצף צובר רצף 🔥.</p>${fld('עדכוני שיחה ביום', inp('n', missionTarget(b.id), 'number', 'min="1" max="100" inputmode="numeric"'))}<div class="err" data-err></div>`,
+    foot: `<button class="btn primary" data-save>שמירה</button>`, onMount: el => {
+      const btn = el.querySelector('[data-save]');
+      btn.onclick = guard(btn, async () => {
+        const n = Math.round(Number(fv(el, 'n'))); if (!(n >= 1 && n <= 100)) { el.querySelector('[data-err]').textContent = 'מספר בין 1 ל־100.'; return; }
+        try { await Store.put('biz', b.id, { ...Store.get('biz', b.id), dailyCalls: n }); s.close(); toast('המשימה עודכנה'); } catch (e) { el.querySelector('[data-err]').textContent = errText(e); }
+      });
+    }
+  });
+};
+ACTIONS.toggleSound = () => { Fun.setSound(!Fun.soundOn()); toast(Fun.soundOn() ? 'צלילי חגיגה פועלים' : 'צלילי חגיגה כבויים'); render(); };
+ACTIONS.testCelebrate = () => { Fun.unlock(); Fun.celebrate('win', 'ככה זה נראה כשנציג סוגר עסקה'); };
 
 /* ================= boot ================= */
 let renderTimer;

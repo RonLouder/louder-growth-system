@@ -165,6 +165,7 @@ VIEWS.dash = c => {
     <div class="card stat"><b style="color:${overdue.length ? 'var(--red)' : 'inherit'}">${overdue.length}</b><span>${overdue.length ? `<button class="linknum" data-act="overdueOf" data-id="${b.id}">פניות באיחור — הצגה</button>` : 'פניות באיחור'}</span></div>
     <div class="card stat"><b>${wonM.length}</b><span>עסקאות שנסגרו ב${esc(monthLabel(m))}</span></div></div>
     <div class="card stack"><div class="spread"><h2>יעד הצוות · ${esc(monthLabel(m))}</h2>${c.admin || c.role === 'manager' ? `<button class="btn sm" data-act="go" data-to="goals">ניהול יעדים</button>` : '<span class="chip plain">לקריאה בלבד</span>'}</div>${teamGoal ? goalBlock(teamGoal) : '<p class="muted" style="margin:0">טרם הוגדר יעד</p>'}</div>
+    ${c.admin || c.role === 'manager' ? boardHTML(b) : ''}
     <div class="sect-h"><h2>ביצועי הצוות החודש</h2></div>
     ${people.length ? `<div class="tablewrap"><table><thead><tr><th>שם</th><th>פתוחות</th><th>באיחור</th><th>נסגרו</th><th>שווי</th></tr></thead><tbody>${perRep}</tbody></table></div>` : `<div class="empty">עדיין אין אנשי צוות. ${c.admin || c.role === 'manager' ? 'הוסיפו נציגים במסך הצוות.' : ''}</div>`}
     <div class="grid2">
@@ -185,7 +186,9 @@ VIEWS.today = c => {
   S.queue = [...over, ...today, ...newOnes].map(l => l.id);
   const sec = (t, arr, extra = '') => arr.length ? `<div class="sect-h"><h2>${t} <span class="muted num">(${arr.length})</span></h2>${extra}</div><div class="list">${arr.map(l => leadRow(l, { queue: 'today' })).join('')}</div>` : '';
   const done = !over.length && !today.length && !newOnes.length;
+  checkWins(c);
   return `<div class="spread"><p class="muted" style="margin:0">${new Date().toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'long' })}</p><button class="btn" data-act="newLead">פנייה חדשה</button></div>
+    ${heroHTML(c)}
     ${done ? `<div class="empty"><strong>סיימת את כל הפעולות להיום</strong>פניות חדשות ופולואפים שייקבעו יופיעו כאן.</div>` : ''}
     ${sec('באיחור', over)}${sec('פעולות להיום', today)}${sec('פניות חדשות שממתינות למענה', newOnes)}`;
 };
@@ -347,6 +350,7 @@ VIEWS.goals = c => {
   const ts = topServices(b.id, m);
   return `<div class="spread"><select data-change="gmonth" style="width:auto" aria-label="חודש">${months.map(x => opt(x, monthLabel(x), m)).join('')}</select>${c.admin || c.role === 'manager' ? `<button class="btn primary" data-act="editGoal">יעד חדש</button>` : '<span class="chip plain">לקריאה בלבד</span>'}</div>
   ${shown.length ? shown.map(g => `<div class="card stack"><div class="spread"><h2>${g.scope === 'team' ? 'יעד הצוות' : 'יעד אישי · ' + esc(personName(g.repId))} <span class="muted small">· ${g.metric === 'value' ? 'שווי עסקאות שנסגרו' : 'מספר עסקאות שנסגרו'}</span></h2>${c.admin || c.role === 'manager' ? `<div class="row"><button class="btn sm" data-act="editGoal" data-id="${g.id}">עריכה</button>${g.source === 'external' ? `<button class="btn sm" data-act="extGoal" data-id="${g.id}">עדכון ביצוע</button>` : ''}</div>` : ''}</div>${goalBlock(g)}</div>`).join('') : `<div class="empty"><strong>טרם הוגדר יעד</strong>${c.admin || c.role === 'manager' ? 'הגדירו יעד צוות או יעד אישי לחודש הזה.' : ''}</div>`}
+  ${c.admin || c.role === 'manager' ? `<div class="card spread"><div><b>משימת היום לנציגים</b><div class="small muted"><span class="num">${missionTarget(b.id)}</span> עדכוני שיחה ביום · מי שמשלים ימים ברצף צובר רצף 🔥</div></div><button class="btn sm" data-act="editMission">שינוי</button></div>` : ''}
   ${c.role !== 'rep' ? `<div class="card stack"><h2>שירותים שהובילו ב${esc(monthLabel(m))}</h2>${ts.length ? `<ol style="margin:0;padding-inline-start:20px">${ts.map(x => `<li>${esc(x.s.name)} · <span class="num">${x.n}</span> עסקאות</li>`).join('')}</ol>` : '<p class="muted" style="margin:0">אין עסקאות סגורות עם שירות משויך בחודש הזה.</p>'}</div>` : ''}`;
 };
 
@@ -452,5 +456,5 @@ VIEWS.templates = c => {
 VIEWS.more = c => {
   const items = navFor(c).side.filter(([k]) => k !== 'sec' && !navFor(c).tabs.some(t => t[0] === k));
   return `<div class="list">${items.map(([k, l]) => `<a class="item clickable" href="#${k}" style="text-decoration:none"><div class="body"><span class="name">${esc(l)}</span></div><span class="muted">‹</span></a>`).join('')}</div>
-  <div class="row">${!c.admin ? `<button class="btn" data-act="sendFeedback">משוב על המערכת</button>` : ''}${Store.mode === 'remote' && !c.viewing ? `<button class="btn" data-bell>התראות</button><button class="btn" data-logout>יציאה מהמערכת</button>` : ''}</div><p class="small muted">Louder Growth System · ${c.admin ? esc(ADMIN_NAME) : c.person ? esc(c.person.name) : ''}</p>`;
+  <div class="row">${!c.admin ? `<button class="btn" data-act="sendFeedback">משוב על המערכת</button>` : ''}<button class="btn" data-act="toggleSound">${Fun.soundOn() ? '🔊 צלילי חגיגה: פועלים' : '🔇 צלילי חגיגה: כבויים'}</button>${c.admin ? `<button class="btn" data-act="testCelebrate">🎉 הדגמת חגיגה</button>` : ''}${Store.mode === 'remote' && !c.viewing ? `<button class="btn" data-bell>התראות</button><button class="btn" data-logout>יציאה מהמערכת</button>` : ''}</div><p class="small muted">Louder Growth System · ${c.admin ? esc(ADMIN_NAME) : c.person ? esc(c.person.name) : ''}</p>`;
 };

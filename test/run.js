@@ -131,6 +131,7 @@ const shot = async (p, n) => p.screenshot({ path: path.resolve(__dirname, n + '.
   await p.evaluate(d => localStorage.setItem('lgs-local-v1', d), await m.evaluate(() => localStorage.getItem('lgs-local-v1')));
   await p.reload(); await p.waitForSelector('#main'); await p.evaluate(id => { __lgs.S.bizId = id; }, A);
   await p.goto(URL + '#forms'); await p.evaluate(() => __lgs.render());
+  for (let i = 0; i < 20 && !(await p.locator('#main .item', { hasText: 'שאלון משוב לאחר תרגול' }).count()); i++) { await p.evaluate(id => { __lgs.S.bizId = id; location.hash = 'forms'; __lgs.render(); }, A); await p.waitForTimeout(150); }
   await p.locator('#main .item', { hasText: 'שאלון משוב לאחר תרגול' }).locator('text=הקצאה').click();
   await sheet().locator('[name=who]').selectOption(yossi.id); await save('הקצאה');
   await m.evaluate(d => localStorage.setItem('lgs-local-v1', d), await p.evaluate(() => localStorage.getItem('lgs-local-v1')));
@@ -234,6 +235,28 @@ const shot = async (p, n) => p.screenshot({ path: path.resolve(__dirname, n + '.
     await c2.close();
   }
   log('בדיקה 7: שם ולוגו, בלי גלילה אופקית במחשב, טאבלט וטלפון', layoutOk, det.join(' · '));
+  // ========== TEST 8: motivation
+  await p.goto(URL); await p.waitForSelector('#main');
+  await ev(id => { __lgs.S.viewAs = id; location.hash = 'goals'; __lgs.render(); }, dana.id); await p.waitForTimeout(200);
+  await p.click('#main >> text=שינוי'); await fill('n', 5); await save('שמירה');
+  const mission = await ev(id => (__lgs.Store.data.biz[__lgs.Store.data.people[id].bizId] || {}).dailyCalls, dana.id);
+  await ev(() => { location.hash = 'dash'; __lgs.render(); }); await p.waitForTimeout(200);
+  const mgrBoard = await p.locator('#main .board').count();
+  await ev(id => { __lgs.S.viewAs = id; location.hash = 'today'; __lgs.render(); }, yossi.id); await p.waitForTimeout(200);
+  const hero = await p.locator('#main .hero').innerText().catch(() => '');
+  await ev(() => { location.hash = 'dash'; __lgs.render(); }); await p.waitForTimeout(200);
+  const repBoard = await p.locator('#main .board').count();
+  log('בדיקה 8א: משימת היום שקבע המנהל מופיעה לנציג; דירוג הצוות רק למנהל', mission === 5 && /\/5/.test(hero) && /משימת היום/.test(hero) && mgrBoard === 1 && repBoard === 0, `משימה:${mission} מנהל:${mgrBoard} נציג:${repBoard}`);
+  const L8 = await ev(id => { const b = __lgs.Store.data.people[id].bizId; const l = Object.values(__lgs.Store.data.leads).find(x => x.ownerId === id && x.bizId === b && __lgs.Store && x.stage === 'new') || Object.values(__lgs.Store.data.leads).find(x => x.ownerId === id); return l.id; }, yossi.id);
+  await ev(id => { location.hash = 'lead-' + id; __lgs.render(); }, L8); await p.waitForTimeout(200);
+  await p.click('#main >> text=עדכון שיחה'); await sheet().locator('[name=note]').fill('סגרנו!');
+  const wonKey = await ev(() => { const bt = [...document.querySelectorAll('.sheet [data-stage] button')].map(b => b.dataset.k); return bt.find(k => /won|closed|נסגר/.test(k)) || bt[bt.length - 2]; });
+  await sheet().locator(`[data-stage] button[data-k="${wonKey}"]`).click(); await p.waitForTimeout(100);
+  const amt = sheet().locator('[name=amount]'); if (await amt.count()) await amt.fill('3200');
+  await save('שמירה'); await p.waitForTimeout(250);
+  const cele = await p.locator('.cele').innerText().catch(() => '');
+  log('בדיקה 8ב: סגירת עסקה מפעילה חגיגה עם הסכום', /סגירה/.test(cele) && /3,200/.test(cele), cele.replace(/\s+/g, ' '));
+  await ev(() => { __lgs.S.viewAs = null; });
   log('אין שגיאות JavaScript', errs.length === 0, errs.slice(0, 3).join(' | '));
   fs.writeFileSync(path.resolve(__dirname, 'results.json'), JSON.stringify(results, null, 1));
   await browser.close();

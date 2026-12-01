@@ -184,7 +184,10 @@ begin new.updated_at := now(); return new; end $$;
 create or replace function public.biz_guard() returns trigger language plpgsql security definer set search_path = public as $$
 begin
   if not public.is_admin() then
-    new.data := old.data || jsonb_build_object('materials', coalesce(new.data->'materials', old.data->'materials'));
+    -- managers may change only diagnostic materials and the reps' daily call mission (1–100)
+    new.data := old.data || jsonb_strip_nulls(jsonb_build_object('materials', coalesce(new.data->'materials', old.data->'materials'),
+      'dailyCalls', case when jsonb_typeof(new.data->'dailyCalls') = 'number' and (new.data->>'dailyCalls')::numeric between 1 and 100
+                         then to_jsonb((new.data->>'dailyCalls')::int) else old.data->'dailyCalls' end));
   end if;
   return new;
 end $$;
@@ -465,7 +468,7 @@ language sql stable security definer set search_path = public as $$
     'noResp', '{"on":true,"minutes":60}'::jsonb, 'overdueDay', '{"on":true,"hours":24}'::jsonb, 'noClose', '{"on":true,"calls":10}'::jsonb,
     'goalSteps', '{"on":true}'::jsonb, 'weekly', '{"on":true}'::jsonb, 'objNew', '{"on":true}'::jsonb, 'files', '{"on":true}'::jsonb,
     'forms', '{"on":true}'::jsonb, 'bizOverdue', '{"on":true,"count":5}'::jsonb, 'review', '{"on":true}'::jsonb,
-    'goalChange', '{"on":true}'::jsonb, 'feedback', '{"on":true}'::jsonb, 'quiet', '{"on":true}'::jsonb
+    'goalChange', '{"on":true}'::jsonb, 'feedback', '{"on":true}'::jsonb, 'quiet', '{"on":true}'::jsonb, 'teamWin', '{"on":true}'::jsonb
   )->p_key, '{}'::jsonb) || coalesce((select data->'notifRules'->p_key from biz where id = p_biz), '{}'::jsonb)
 $$;
 create or replace function public.rule_on(p_biz text, p_key text) returns boolean
@@ -509,12 +512,21 @@ create trigger kick after insert on public.notifications for each statement exec
 
 -- ---------- event notifications ----------
 create or replace function public.ev_leads() returns trigger language plpgsql security definer set search_path = public as $$
-declare actor text := public.my_pid(); n_old int; n_new int;
+declare actor text := public.my_pid(); n_old int; n_new int; closer text; p record;
 begin
   if coalesce(new.data->>'imported', 'false') = 'true' and tg_op = 'INSERT' then return null; end if;
   if new.owner_id is not null and (tg_op = 'INSERT' or new.owner_id is distinct from old.owner_id)
      and new.owner_id is distinct from actor and public.rule_on(new.biz_id, 'assigned') then
     perform public.notif_add(new.biz_id, new.owner_id, 'assigned', 'ליד חדש שויך אליך', new.data->>'name', '#lead-' || new.id, 'assigned:' || new.id || ':' || new.owner_id);
+  end if;
+  -- a deal was closed: cheer the whole team (no customer name, no amount)
+  if public.lead_kind(new.data, (select data->'stages' from biz where id = new.biz_id)) = 'won'
+     and (tg_op = 'INSERT' or public.lead_kind(old.data, (select data->'stages' from biz where id = new.biz_id)) <> 'won')
+     and public.rule_on(new.biz_id, 'teamWin') then
+    closer := coalesce(new.data->>'closedBy', actor, new.owner_id);
+    for p in select id from people where biz_id = new.biz_id and active and id is distinct from closer loop
+      perform public.notif_add(new.biz_id, p.id, 'teamWin', '🎉 ' || public.person_name(closer) || ' סגר/ה עסקה!', 'עוד סגירה לצוות. כל הכבוד!', '#today', 'win:' || new.id || ':' || coalesce(new.data->>'closedAt', '') || ':' || p.id);
+    end loop;
   end if;
   n_new := coalesce(jsonb_array_length(new.data->'files'), 0);
   n_old := case when tg_op = 'UPDATE' then coalesce(jsonb_array_length(old.data->'files'), 0) else 0 end;

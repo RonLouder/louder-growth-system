@@ -8,6 +8,7 @@ const Notifs = {
       this.ch = sb.channel('lgs-notif').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications' }, p => {
         if (!p.new || this.list.some(n => n.id === p.new.id)) return;
         this.list.unshift(p.new); toast('🔔 ' + p.new.title); updateBell();
+        if (p.new.kind === 'teamWin') Fun.celebrate('team');
       }).subscribe();
     } catch { }
   },
@@ -108,6 +109,7 @@ const RULES = [
   ['bizOverdue', 'הרבה פניות באיחור בעסק', 'אתה', 'count', 'פניות'],
   ['review', 'יום לפני בדיקה במחזור שיפור', 'אתה'],
   ['feedback', 'משוב חדש על המערכת', 'אתה'],
+  ['teamWin', 'חגיגה לצוות כשמישהו סוגר עסקה (בלי שם הלקוח וסכום)', 'כל הצוות'],
   ['quiet', 'שעות שקטות (לילה ושבת)', 'כולם']];
 const RULE_DEFAULTS = { due: { minutes: 15 }, morning: { time: '08:30' }, noResp: { minutes: 60 }, overdueDay: { hours: 24 }, noClose: { calls: 10 }, bizOverdue: { count: 5 } };
 ACTIONS.notifRules = d => {
