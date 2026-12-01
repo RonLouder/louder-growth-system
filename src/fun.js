@@ -52,9 +52,9 @@ const Fun = {
     document.body.appendChild(d); setTimeout(() => d.remove(), 2200);
   },
   celebrate(kind, sub = '') {
-    if (kind === 'win') { this.confetti(170); this.tone([523, 659, 784, 1047, 1319], 0.085); this.banner('סגירה! 🎉', sub); }
-    else if (kind === 'goal') { this.confetti(200); this.tone([392, 523, 659, 784, 1047], 0.1); this.banner('היעד הושג! 🏆', sub); }
-    else if (kind === 'mission') { this.confetti(90); this.tone([659, 880, 1175], 0.08); this.banner('משימת היום הושלמה 🔥', sub); }
+    if (kind === 'win') { this.confetti(150); this.tone([523, 659, 784, 1047, 1319], 0.085); this.banner('סגירה.', sub); }
+    else if (kind === 'goal') { this.confetti(180); this.tone([392, 523, 659, 784, 1047], 0.1); this.banner('היעד הושג.', sub); }
+    else if (kind === 'mission') { this.confetti(80); this.tone([659, 880, 1175], 0.08); this.banner('משימת היום הושלמה.', sub); }
     else if (kind === 'step') { this.confetti(60); this.tone([587, 784], 0.09); toast(sub); }
     else if (kind === 'team') { this.confetti(70, true); this.tone([784, 1047], 0.07, 0.07); }
   }
@@ -62,6 +62,7 @@ const Fun = {
 document.addEventListener('pointerdown', () => Fun.unlock(), { passive: true });
 
 /* ---------- daily mission + streak ---------- */
+const FLAME = `<svg class="flame" width="14" height="16" viewBox="0 0 14 16" aria-hidden="true"><defs><linearGradient id="fl" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#B0175E"/><stop offset=".45" stop-color="#E8343A"/><stop offset="1" stop-color="#FFB38A"/></linearGradient></defs><path fill="url(#fl)" d="M7.2 0c.6 2.6-1.3 3.9-1.3 6 0 1.1.8 1.9 1.6 1.9 1.4 0 2-1.4 1.6-2.7C11 6.6 12.5 8.6 12.5 10.6A5.6 5.6 0 0 1 1.5 11.2C1.5 7.4 4.6 5 7.2 0z"/></svg>`;
 const dayKey = d => { const x = new Date(d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
 const missionTarget = bizId => Number((bizOf(bizId) || {}).dailyCalls) || 8;
 function callsByDay(pid, bizId, since = null) {
@@ -95,7 +96,7 @@ function checkWins(c) {
   const key = `lgs-goalstep:${g.id}:${g.month}`; let seen = 0; try { seen = Number(localStorage.getItem(key)) || 0; } catch { }
   if (hit > seen) {
     try { localStorage.setItem(key, String(hit)); } catch { }
-    setTimeout(() => hit === 100 ? Fun.celebrate('goal', 'יעד החודש שלך הושלם') : Fun.celebrate('step', `🚀 הגעת ל־${hit}% מהיעד החודשי שלך`), 350);
+    setTimeout(() => hit === 100 ? Fun.celebrate('goal', 'יעד החודש שלך הושלם') : Fun.celebrate('step', `הגעת ל־${hit}% מהיעד החודשי שלך`), 350);
   }
 }
 function heroHTML(c) {
@@ -106,11 +107,17 @@ function heroHTML(c) {
   const ring = k ? `<div class="ring" style="--p:${Math.min(100, Math.round(k.pct))}" role="img" aria-label="השגת היעד החודשי ${fmtPct(k.pct)}"><div><b class="num">${Math.round(k.pct)}%</b><span>מהיעד החודשי</span></div></div>`
     : `<div class="ring" style="--p:${wins ? 100 : 0}" role="img" aria-label="${wins} עסקאות החודש"><div><b class="num">${wins}</b><span>עסקאות החודש</span></div></div>`;
   const left = Math.max(0, t - done);
-  return `<div class="hero">${ring}<div class="hero-body">
-    <div class="spread"><b>משימת היום</b><span class="streak">${st ? `🔥 ${st} ${st === 1 ? 'יום' : 'ימים'} ברצף` : '🔥 התחילו רצף היום'}</span></div>
+  // animate only when a number actually went up since the last time this screen was drawn
+  const rp = k ? Math.min(100, Math.round(k.pct)) : (wins ? 100 : 0), bp = Math.min(100, Math.round(done / t * 100));
+  const key = c.personId + ':' + dayKey(new Date()); const prev = (Fun.seen || {})[key];
+  Fun.seen = { [key]: { rp, bp } };
+  const grewR = prev && rp > prev.rp, grewB = prev && bp > prev.bp;
+  const ringOut = ring.replace('class="ring"', `class="ring${grewR ? ' grow' : ''}"`).replace('style="--p:', `style="--p0:${prev ? prev.rp : rp};--p:`);
+  return `<div class="hero">${ringOut}<div class="hero-body">
+    <div class="spread"><b class="hero-t">משימת היום</b><span class="streak">${FLAME}${st ? `${st} ${st === 1 ? 'יום' : 'ימים'} ברצף` : 'רצף מתחיל היום'}</span></div>
     <div class="mission"><b class="num">${done}</b><span class="num">/${t}</span> עדכוני שיחה</div>
-    <div class="meter hot ${done >= t ? 'done' : ''}"><i style="width:${Math.min(100, Math.round(done / t * 100))}%"></i></div>
-    <div class="small hero-note">${done >= t ? 'המשימה הושלמה. כל שיחה נוספת היא בונוס 💪' : left === t ? 'כל עדכון שיחה מקדם אתכם למשימה' : `עוד ${left} ומשלימים את משימת היום`}</div>
+    <div class="meter hot ${done >= t ? 'done' : ''}"><i class="${grewB ? 'grow' : ''}" style="--w0:${prev ? prev.bp : bp}%;width:${bp}%"></i></div>
+    <div class="small hero-note">${done >= t ? 'המשימה הושלמה. כל שיחה נוספת היא בונוס.' : left === t ? 'כל עדכון שיחה נספר למשימה' : `עוד ${left} ומשלימים את משימת היום`}</div>
   </div></div>`;
 }
 
@@ -137,12 +144,12 @@ function boardHTML(b) {
   const sorted = rows.slice().sort((a, x) => metric === 'resp' ? ((a.resp ?? 1e12) - (x.resp ?? 1e12)) : (val(x) - val(a)));
   const max = Math.max(1, ...rows.map(r => metric === 'resp' ? 0 : val(r)));
   const best = metric === 'resp' ? Math.min(...rows.map(r => r.resp ?? 1e12)) : 0;
-  const medal = i => ['🥇', '🥈', '🥉'][i] || `<span class="num muted">${i + 1}</span>`;
+  const medal = i => `<span class="num rank${i === 0 ? ' first' : ''}">${i + 1}</span>`;
   const show = r => metric === 'resp' ? fmtMins(r.resp) : `<span class="num">${val(r)}</span>`;
   const width = r => metric === 'resp' ? (r.resp == null ? 0 : Math.max(8, Math.round(best / Math.max(r.resp, 1) * 100))) : Math.round(val(r) / max * 100);
   const has = r => metric === 'resp' ? r.resp != null : val(r) > 0;
   return `<div class="card stack board"><div class="spread"><h2>דירוג הצוות השבוע</h2><select data-change="board" style="width:auto" aria-label="לפי">${opt('wins', 'סגירות', metric)}${opt('calls', 'עדכוני שיחה', metric)}${opt('resp', 'זמן תגובה ראשונה', metric)}</select></div>
-    <div class="stack" style="gap:10px">${sorted.map((r, i) => `<div class="brow"><span class="bmed">${has(r) ? medal(i) : '<span class="muted">·</span>'}</span><div class="bmain"><div class="spread"><b>${esc(r.p.name)}</b><span>${show(r)}</span></div><div class="bbar"><i style="width:${width(r)}%"></i></div></div></div>`).join('')}</div>
+    <div class="stack" style="gap:12px">${sorted.map((r, i) => `<div class="brow${has(r) && i === 0 ? ' lead' : ''}"><span class="bmed">${has(r) ? medal(i) : '<span class="rank muted">–</span>'}</span><div class="bmain"><div class="spread"><b>${esc(r.p.name)}</b><span>${show(r)}</span></div><div class="bbar"><i style="width:${width(r)}%"></i></div></div></div>`).join('')}</div>
     <p class="small muted" style="margin:0">מתחיל מחדש בכל יום ראשון. ${metric === 'resp' ? 'זמן תגובה: מפתיחת הפנייה ועד עדכון השיחה הראשון (חציון, בלי פניות מיובאות).' : ''} רק אתה ומנהל העסק רואים את הדירוג.</p></div>`;
 }
 INPUTS.board = el => { S.filters.board = el.value; render(); };
@@ -152,7 +159,7 @@ ACTIONS.editMission = () => {
   const b = activeBiz(); if (!b) return;
   const s = openSheet({
     title: 'משימת היום לנציגים', short: true,
-    body: `<p class="small muted" style="margin:0">כמה עדכוני שיחה ביום נציג צריך לעשות כדי "להשלים את המשימה". מי שמשלים כמה ימים ברצף צובר רצף 🔥.</p>${fld('עדכוני שיחה ביום', inp('n', missionTarget(b.id), 'number', 'min="1" max="100" inputmode="numeric"'))}<div class="err" data-err></div>`,
+    body: `<p class="small muted" style="margin:0">כמה עדכוני שיחה ביום נציג צריך לעשות כדי להשלים את משימת היום. מי שמשלים כמה ימי עבודה ברצף צובר רצף.</p>${fld('עדכוני שיחה ביום', inp('n', missionTarget(b.id), 'number', 'min="1" max="100" inputmode="numeric"'))}<div class="err" data-err></div>`,
     foot: `<button class="btn primary" data-save>שמירה</button>`, onMount: el => {
       const btn = el.querySelector('[data-save]');
       btn.onclick = guard(btn, async () => {

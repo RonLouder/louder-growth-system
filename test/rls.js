@@ -137,7 +137,7 @@ let pass = 0, fail = 0, r2; const ok = (n, c, d = '') => { c ? pass++ : fail++; 
   await c.query(`select notif_tick()`);
   r = await as('dana', `select title from notifications where kind='goal'`); ok('manager is told the team reached 50% of the goal', r.rows.some(x => /50%/.test(x.title)) && !r.rows.some(x => /80%/.test(x.title)), JSON.stringify(r.rows));
   // closed deal cheers the team — without customer name or amount
-  r = await as('dana', `select title, body from notifications where kind='teamWin'`); ok('when a rep closes a deal the rest of the team is cheered (no customer name)', r.rows.length === 1 && /^🎉 יוסי.* סגר\/ה עסקה!$/.test(r.rows[0].title) && !/נסגר/.test(r.rows[0].body), JSON.stringify(r.rows));
+  r = await as('dana', `select title, body from notifications where kind='teamWin'`); ok('when a rep closes a deal the rest of the team is cheered (no customer name)', r.rows.length === 1 && /^יוסי.* סגר\/ה עסקה$/.test(r.rows[0].title) && !/נסגר/.test(r.rows[0].body), JSON.stringify(r.rows));
   r = await as('yossi', `select count(*)::int n from notifications where kind='teamWin'`); ok('the closer is not notified about their own deal', r.rows[0].n === 0);
   r = await as('maya', `select count(*)::int n from notifications where kind='teamWin'`); ok('another business does not hear about the deal', r.rows[0].n === 0);
   // daily mission: manager sets it, reps cannot, other business fields stay admin-only

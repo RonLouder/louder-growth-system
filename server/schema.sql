@@ -525,7 +525,7 @@ begin
      and public.rule_on(new.biz_id, 'teamWin') then
     closer := coalesce(new.data->>'closedBy', actor, new.owner_id);
     for p in select id from people where biz_id = new.biz_id and active and id is distinct from closer loop
-      perform public.notif_add(new.biz_id, p.id, 'teamWin', '🎉 ' || public.person_name(closer) || ' סגר/ה עסקה!', 'עוד סגירה לצוות. כל הכבוד!', '#today', 'win:' || new.id || ':' || coalesce(new.data->>'closedAt', '') || ':' || p.id);
+      perform public.notif_add(new.biz_id, p.id, 'teamWin', public.person_name(closer) || ' סגר/ה עסקה', 'עוד סגירה לצוות. כל הכבוד.', '#today', 'win:' || new.id || ':' || coalesce(new.data->>'closedAt', '') || ':' || p.id);
     end loop;
   end if;
   n_new := coalesce(jsonb_array_length(new.data->'files'), 0);

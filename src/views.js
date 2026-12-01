@@ -46,7 +46,8 @@ function shell(c, r, inner) {
   const stale = Store.stale ? `<div class="banner warn">לא ניתן להגיע לנתונים כרגע. מה שמוצג עשוי להיות לא מעודכן.</div>` : '';
   const local = Store.mode === 'local' ? `<div class="banner warn">מצב תצוגה מקדימה: הנתונים נשמרים רק בדפדפן הזה.</div>` : '';
   const bAge = c.admin && !c.viewing && Store.mode === 'remote' && Store.ready ? backupAgeDays() : -1;
-  const backupBanner = c.admin && !c.viewing && Store.mode === 'remote' && (bAge === null || bAge >= 7) ? `<div class="banner warn"><span>${bAge === null ? 'עוד לא נעשה גיבוי למערכת.' : `עברו ${bAge} ימים מהגיבוי האחרון.`}</span><button data-act2="backup">גיבוי מלא עכשיו</button></div>` : '';
+  let snoozed = false; try { snoozed = Number(localStorage.getItem('lgs-backup-snooze') || 0) > Date.now(); } catch { }
+  const backupBanner = c.admin && !c.viewing && Store.mode === 'remote' && !snoozed && (bAge === null || bAge >= 7) ? `<div class="banner warn"><span>${bAge === null ? 'עוד לא נעשה גיבוי למערכת.' : `עברו ${bAge} ימים מהגיבוי האחרון.`}</span><button data-act2="backup">גיבוי מלא עכשיו</button><button class="bx" data-snooze="backup" aria-label="הסתרה עד מחר" title="הסתרה עד מחר"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>` : '';
   return `${viewBanner}${stale}${local}${backupBanner}<div class="shell">
   <aside class="side" aria-label="ניווט">
     <div class="brandline"><img class="logo" src="${LOGO}" alt="LOUDER"><span class="appname">Louder Growth System</span></div>
@@ -64,6 +65,7 @@ function bindMain(c, r) {
   const ex = $('#exitView'); if (ex) ex.onclick = () => { S.viewAs = null; go('businesses'); };
   $$('[data-logout]').forEach(b => b.onclick = () => Auth.logout());
   $$('[data-act2="backup"]').forEach(b => b.onclick = () => ACTIONS.backup({}, b));
+  $$('[data-snooze="backup"]').forEach(b => b.onclick = () => { try { localStorage.setItem('lgs-backup-snooze', String(Date.now() + 24 * 3600e3)); } catch { } render(); });
   const jf = $('#jumpForm'); if (jf) jf.onsubmit = e => { e.preventDefault(); ACTIONS.jumpBiz(); };
   updateBell();
   const main = $('#main');
@@ -350,7 +352,7 @@ VIEWS.goals = c => {
   const ts = topServices(b.id, m);
   return `<div class="spread"><select data-change="gmonth" style="width:auto" aria-label="חודש">${months.map(x => opt(x, monthLabel(x), m)).join('')}</select>${c.admin || c.role === 'manager' ? `<button class="btn primary" data-act="editGoal">יעד חדש</button>` : '<span class="chip plain">לקריאה בלבד</span>'}</div>
   ${shown.length ? shown.map(g => `<div class="card stack"><div class="spread"><h2>${g.scope === 'team' ? 'יעד הצוות' : 'יעד אישי · ' + esc(personName(g.repId))} <span class="muted small">· ${g.metric === 'value' ? 'שווי עסקאות שנסגרו' : 'מספר עסקאות שנסגרו'}</span></h2>${c.admin || c.role === 'manager' ? `<div class="row"><button class="btn sm" data-act="editGoal" data-id="${g.id}">עריכה</button>${g.source === 'external' ? `<button class="btn sm" data-act="extGoal" data-id="${g.id}">עדכון ביצוע</button>` : ''}</div>` : ''}</div>${goalBlock(g)}</div>`).join('') : `<div class="empty"><strong>טרם הוגדר יעד</strong>${c.admin || c.role === 'manager' ? 'הגדירו יעד צוות או יעד אישי לחודש הזה.' : ''}</div>`}
-  ${c.admin || c.role === 'manager' ? `<div class="card spread"><div><b>משימת היום לנציגים</b><div class="small muted"><span class="num">${missionTarget(b.id)}</span> עדכוני שיחה ביום · מי שמשלים ימים ברצף צובר רצף 🔥</div></div><button class="btn sm" data-act="editMission">שינוי</button></div>` : ''}
+  ${c.admin || c.role === 'manager' ? `<div class="card spread"><div><b>משימת היום לנציגים</b><div class="small muted"><span class="num">${missionTarget(b.id)}</span> עדכוני שיחה ביום. מי שמשלים ימים ברצף צובר רצף.</div></div><button class="btn sm" data-act="editMission">שינוי</button></div>` : ''}
   ${c.role !== 'rep' ? `<div class="card stack"><h2>שירותים שהובילו ב${esc(monthLabel(m))}</h2>${ts.length ? `<ol style="margin:0;padding-inline-start:20px">${ts.map(x => `<li>${esc(x.s.name)} · <span class="num">${x.n}</span> עסקאות</li>`).join('')}</ol>` : '<p class="muted" style="margin:0">אין עסקאות סגורות עם שירות משויך בחודש הזה.</p>'}</div>` : ''}`;
 };
 
@@ -456,5 +458,5 @@ VIEWS.templates = c => {
 VIEWS.more = c => {
   const items = navFor(c).side.filter(([k]) => k !== 'sec' && !navFor(c).tabs.some(t => t[0] === k));
   return `<div class="list">${items.map(([k, l]) => `<a class="item clickable" href="#${k}" style="text-decoration:none"><div class="body"><span class="name">${esc(l)}</span></div><span class="muted">‹</span></a>`).join('')}</div>
-  <div class="row">${!c.admin ? `<button class="btn" data-act="sendFeedback">משוב על המערכת</button>` : ''}<button class="btn" data-act="toggleSound">${Fun.soundOn() ? '🔊 צלילי חגיגה: פועלים' : '🔇 צלילי חגיגה: כבויים'}</button>${c.admin ? `<button class="btn" data-act="testCelebrate">🎉 הדגמת חגיגה</button>` : ''}${Store.mode === 'remote' && !c.viewing ? `<button class="btn" data-bell>התראות</button><button class="btn" data-logout>יציאה מהמערכת</button>` : ''}</div><p class="small muted">Louder Growth System · ${c.admin ? esc(ADMIN_NAME) : c.person ? esc(c.person.name) : ''}</p>`;
+  <div class="row">${!c.admin ? `<button class="btn" data-act="sendFeedback">משוב על המערכת</button>` : ''}<button class="btn" data-act="toggleSound">${Fun.soundOn() ? 'צלילי חגיגה: פועלים' : 'צלילי חגיגה: כבויים'}</button>${c.admin ? `<button class="btn" data-act="testCelebrate">הדגמת חגיגה</button>` : ''}${Store.mode === 'remote' && !c.viewing ? `<button class="btn" data-bell>התראות</button><button class="btn" data-logout>יציאה מהמערכת</button>` : ''}</div><p class="small muted">Louder Growth System · ${c.admin ? esc(ADMIN_NAME) : c.person ? esc(c.person.name) : ''}</p>`;
 };

@@ -162,6 +162,10 @@ const errs = [];
   await R.evaluate(() => setTimeout(() => { throw new Error('boom-test-error'); })); await R.waitForTimeout(800);
   await A.reload(); await A.waitForSelector('#main'); await sync(A);
   const bannerBefore = await A.locator('.banner', { hasText: 'גיבוי' }).count();
+  await A.locator('.banner [data-snooze="backup"]').click(); await A.waitForTimeout(200);
+  const hidden = await A.locator('.banner', { hasText: 'גיבוי' }).count();
+  await A.evaluate(() => { localStorage.removeItem('lgs-backup-snooze'); __lgs.render(); }); await A.waitForTimeout(200);
+  log('the backup reminder can be closed with X (until tomorrow)', bannerBefore === 1 && hidden === 0 && (await A.locator('.banner', { hasText: 'גיבוי' }).count()) === 1);
   const [bk] = await Promise.all([A.waitForEvent('download', { timeout: 8000 }).catch(() => null), A.locator('.banner [data-act2="backup"]').first().click()]);
   let bkOk = false; if (bk) { const j = JSON.parse(fs.readFileSync(await bk.path(), 'utf8')); bkOk = j.tables && j.tables.leads && j.tables.leads.length >= 4 && j.tables.people.length >= 3; }
   await A.waitForTimeout(800); await A.evaluate(() => __lgs.render());
