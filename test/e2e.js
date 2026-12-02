@@ -180,6 +180,16 @@ const errs = [];
   await A.click('#main >> text=הגדרה'); await sheet(A).locator('[data-rk="weekly"]').uncheck(); await sheet(A).locator('[data-rf="noClose:calls"]').fill('12'); await save(A, 'שמירה');
   const rules = await A.evaluate(id => __lgs.Store.data.biz[id].notifRules, BA.id);
   log('Ron changes notification rules for a business', rules && rules.weekly.on === false && rules.noClose.calls === 12);
+  // ---------- delete a lead: manager can, rep cannot ----------
+  await sync(D); const Ld = await D.evaluate(() => Object.values(__lgs.Store.data.leads).find(l => l.name === 'אורנה').id);
+  await R.evaluate(() => location.hash = 'leads'); await R.waitForTimeout(200);
+  await R.evaluate(id => location.hash = 'lead-' + Object.keys(__lgs.Store.data.leads)[0], null); await R.waitForTimeout(300);
+  await R.click('#main >> text=עריכת פרטים'); const repDel = await sheet(R).locator('[data-del]').count(); await R.keyboard.press('Escape'); await R.evaluate(() => __lgs.S.sheets.slice().forEach(x => x.close()));
+  await D.evaluate(id => location.hash = 'lead-' + id, Ld); await D.waitForTimeout(300);
+  await D.click('#main >> text=עריכת פרטים'); await sheet(D).locator('[data-del]').click(); await D.waitForTimeout(200);
+  await D.locator('.sheet').last().locator('button', { hasText: 'מחיקה לצמיתות' }).click(); await D.waitForTimeout(800);
+  const gone = await A.evaluate(async id => { const { data } = await __lgs.sb().from('leads').select('id').eq('id', id); return data.length === 0; }, Ld);
+  log('manager deletes a lead (with confirmation); reps have no delete button', repDel === 0 && gone && /^#leads/.test(await D.evaluate(() => location.hash)));
   // logout
   await R.evaluate(() => location.hash = 'more'); await R.waitForTimeout(300); await R.click('#main >> text=יציאה מהמערכת'); await R.waitForTimeout(800);
   await R.reload(); await R.waitForSelector('#app .loginbox, #main');
