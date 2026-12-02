@@ -121,7 +121,7 @@ const errs = [];
   await A.click('#main >> text=פנייה חדשה'); await sheet(A).locator('[name=name]').fill('ליד מהאדמין'); await sheet(A).locator('[name=phone]').fill('050-8888888'); await sheet(A).locator('[name=ownerId]').selectOption(yossi.id); await save(A, 'פתיחת פנייה');
   await R.evaluate(() => Notifs.refresh()); await R.waitForTimeout(500);
   const badge = await R.locator('[data-bellcount]').first().innerText().catch(() => '');
-  await R.locator('[data-bell]').first().click(); await R.waitForTimeout(300);
+  await R.locator('[data-bell]:visible').first().click(); await R.waitForTimeout(300);
   const nTxt = await sheet(R).innerText();
   log('rep sees a bell notification about the lead assigned to them', +badge >= 1 && /ליד חדש שויך אליך/.test(nTxt) && /ליד מהאדמין/.test(nTxt), 'badge ' + badge);
   await sheet(R).locator('[data-nid]').first().click(); await R.waitForTimeout(400);
@@ -189,7 +189,7 @@ const errs = [];
   await D.click('#main >> text=עריכת פרטים'); await sheet(D).locator('[data-del]').click(); await D.waitForTimeout(200);
   await D.locator('.sheet').last().locator('button', { hasText: 'מחיקה לצמיתות' }).click(); await D.waitForTimeout(800);
   const gone = await A.evaluate(async id => { const { data } = await __lgs.sb().from('leads').select('id').eq('id', id); return data.length === 0; }, Ld);
-  log('manager deletes a lead (with confirmation); reps have no delete button', repDel === 0 && gone && /^#leads/.test(await D.evaluate(() => location.hash)));
+  log('manager deletes a lead (with confirmation); a rep sees delete on their own lead', repDel === 1 && gone && /^#leads/.test(await D.evaluate(() => location.hash)));
   // logout
   await R.evaluate(() => location.hash = 'more'); await R.waitForTimeout(300); await R.click('#main >> text=יציאה מהמערכת'); await R.waitForTimeout(800);
   await R.reload(); await R.waitForSelector('#app .loginbox, #main');

@@ -88,7 +88,7 @@ const shot = async (p, n) => p.screenshot({ path: path.resolve(__dirname, n + '.
   const persisted = await m.locator('text=ביקשה שאחזור מחר').count();
   const tomorrow = await m.evaluate(id => { const l = __lgs.Store.data.leads[id]; const d = new Date(l.nextAt); const t = new Date(); t.setDate(t.getDate() + 1); return d.toDateString() === t.toDateString(); }, leadR.id);
   await m.goto(URL + '#today'); await m.evaluate(() => __lgs.render());
-  const inToday = await m.locator('#main .item', { hasText: 'רותם אברהם' }).count();
+  const inToday = await m.locator('#main .fu-sec:not(#fu-week) .item', { hasText: 'רותם אברהם' }).count(); // tomorrow's follow-up moves to 'later this week'
   log('בדיקה 2א: תיעוד שיחה וקביעת חזרה למחר נשמרים אחרי רענון', persisted > 0 && tomorrow && inToday === 0 && saveBtnVisible, `סיכום:${persisted > 0} מחר:${tomorrow} יצא מ"היום":${inToday === 0}`);
   log('לחיצה כפולה על שמירה יוצרת עדכון אחד', callEvents === 1, `${callEvents} עדכונים`);
   await m.goto(URL + '#lead-' + leadR.id); await m.evaluate(() => __lgs.render());

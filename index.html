@@ -300,6 +300,40 @@ canvas.confetti{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:n
 .cele small{color:#fff;font-size:17px;font-weight:600}
 @keyframes celeIn{0%{opacity:0;transform:translateY(10px) scale(.97)}14%{opacity:1;transform:none}80%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-6px)}}
 @media (prefers-reduced-motion:reduce){.cele>div,.ring.grow,.meter.hot i.grow{animation:none}}
+/* ---------- headings with a soft background ---------- */
+.sect-h{align-items:center;background:#ececef;border-radius:10px;padding:9px 14px;margin:4px 0 -6px}
+.sect-h h2{display:flex;align-items:center;gap:8px}
+.sect-h .cnt{display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 7px;border-radius:12px;background:rgba(0,0,0,.08);font-size:13px;font-weight:700}
+.card h2{display:inline-block;background:#f4f4f5;border-radius:8px;padding:4px 10px;margin-inline-start:-4px}
+.sect-h.tone-red{background:var(--red-bg);color:var(--red)} .sect-h.tone-red .cnt{background:var(--red);color:#fff}
+.sect-h.tone-amber{background:var(--amber-bg);color:var(--amber)} .sect-h.tone-amber .cnt{background:var(--amber);color:#fff}
+.sect-h.tone-blue{background:var(--blue-bg);color:var(--blue)} .sect-h.tone-blue .cnt{background:var(--blue);color:#fff}
+.sect-h.tone-grey{background:#ececef;color:var(--ink-2)}
+/* ---------- follow-ups (rep's today) ---------- */
+.fu{display:flex;flex-direction:column;gap:12px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:18px 20px}
+.fu-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.fu-head h2{font-size:20px;font-weight:800;letter-spacing:-.01em;background:#f4f4f5;border-radius:8px;padding:4px 10px;margin-inline-start:-4px}
+.fu-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.fu-tile{display:flex;flex-direction:column;align-items:flex-start;gap:2px;border:0;border-radius:12px;padding:14px 16px;cursor:pointer;text-align:start;font:inherit;transition:transform .15s var(--ease-out),box-shadow .15s}
+.fu-tile b{font-size:34px;font-weight:800;line-height:1;letter-spacing:-.03em}
+.fu-tile span{font-size:14px;font-weight:600}
+.fu-tile:not(.zero):hover{transform:translateY(-1px);box-shadow:0 6px 18px rgba(0,0,0,.08)}
+.fu-tile:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.fu-tile.tone-red{background:var(--red-bg);color:var(--red)}
+.fu-tile.tone-amber{background:var(--amber-bg);color:var(--amber)}
+.fu-tile.tone-blue{background:var(--blue-bg);color:var(--blue)}
+.fu-tile.tone-grey{background:#f4f4f5;color:var(--ink-2)}
+.fu-tile.zero{background:#f7f7f8;color:#a1a1aa;cursor:default}
+.fu-tile.tone-red:not(.zero){box-shadow:inset 0 0 0 2px var(--red)}
+.fu-sec{display:flex;flex-direction:column;gap:12px;scroll-margin-top:16px}
+@media (max-width:760px){.fu{padding:14px}.fu-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.fu-tile b{font-size:28px}.fu-sec{scroll-margin-top:84px}}
+/* sidebar notifications + labeled bell */
+.navnotif{position:relative;display:flex;align-items:center;gap:10px;min-height:42px;padding:8px 12px;border-radius:9px;border:1px solid #27272a;background:transparent;color:#fff;font:inherit;font-size:15px;cursor:pointer;text-align:start}
+.navnotif:hover{background:var(--side-2)}
+.navnotif .bellcount{position:static;margin-inline-start:auto}
+.bell{gap:8px;padding:0 14px}
+.bell .bellcount{position:static;min-width:20px;height:20px;line-height:20px;border-radius:10px}
+@media (max-width:760px){.top .bell{border-color:#3f3f46;background:transparent;color:#fff;padding:0 10px}.top .bell .bell-t{display:none}}
 
 </style>
 </head>
@@ -918,6 +952,7 @@ function shell(c, r, inner) {
   return `${viewBanner}${stale}${local}${backupBanner}<div class="shell">
   <aside class="side" aria-label="ניווט">
     <div class="brandline"><img class="logo" src="${LOGO}" alt="LOUDER"><span class="appname">Louder Growth System</span></div>
+    ${Store.mode === 'remote' && !c.viewing ? `<button class="navnotif" data-bell>${ico('bell', 18)}<span>התראות</span><span class="bellcount hidden" data-bellcount></span></button>` : ''}
     <nav class="nav">${nav.side.map(([k, l]) => k === 'sec' ? `<div class="sec">${esc(l)}</div>` : `<a href="#${k}" class="${cur === k ? 'on' : ''}"${cur === k ? ' aria-current="page"' : ''}>${ico(NAV_ICON[k] || 'leads', 18)}<span>${esc(l)}</span></a>`).join('')}</nav>
     ${(() => { const nm = c.admin ? ADMIN_NAME : c.person ? c.person.name : ''; const ini = String(nm).trim().split(/\s+/).map(w => w[0] || '').slice(0, 2).join(''); return nm ? `<div class="who"><span class="avatar" aria-hidden="true">${esc(ini)}</span><span class="whot"><b>${esc(nm)}</b><span>${esc(c.admin ? 'מנהל המערכת' : roleLabel(c.role))}</span></span>${Store.mode === 'remote' && !c.viewing ? `<button class="whoout" data-logout aria-label="יציאה מהמערכת" title="יציאה">${ico('out', 18)}</button>` : ''}</div>` : ''; })()}
   </aside>
@@ -1052,14 +1087,22 @@ VIEWS.today = c => {
   const newOnes = mine.filter(l => !ids.has(l.id) && l.stage === 'new').sort((a, b) => (a.createdAt || '').localeCompare(b.createdAt || ''));
   newOnes.forEach(l => ids.add(l.id));
   const today = mine.filter(l => !ids.has(l.id) && isToday(l)).sort((a, b) => a.nextAt.localeCompare(b.nextAt));
-  S.queue = [...over, ...today, ...newOnes].map(l => l.id);
-  const sec = (t, arr, extra = '') => arr.length ? `<div class="sect-h"><h2>${t} <span class="muted num">(${arr.length})</span></h2>${extra}</div><div class="list">${arr.map(l => leadRow(l, { queue: 'today' })).join('')}</div>` : '';
+  today.forEach(l => ids.add(l.id));
+  const wkEnd = addDays(dayStart(), 8);
+  const week = mine.filter(l => !ids.has(l.id) && l.nextAt && new Date(l.nextAt) < wkEnd).sort((a, b) => a.nextAt.localeCompare(b.nextAt));
+  S.queue = [...over, ...today, ...newOnes, ...week].map(l => l.id);
+  const sec = (id, tone, icon, t, arr) => arr.length ? `<section class="fu-sec" id="${id}"><div class="sect-h tone-${tone}"><h2>${ico(icon, 18)}<span>${t}</span><span class="cnt num">${arr.length}</span></h2></div><div class="list">${arr.map(l => leadRow(l, { queue: 'today' })).join('')}</div></section>` : '';
+  const tile = (id, tone, n, t) => `<button class="fu-tile tone-${tone}${n ? '' : ' zero'}" data-act="scrollTo" data-to="${id}"${n ? '' : ' disabled'}><b class="num">${n}</b><span>${t}</span></button>`;
   const done = !over.length && !today.length && !newOnes.length;
   checkWins(c);
   return `<div class="spread"><p class="muted" style="margin:0">${new Date().toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'long' })}</p><button class="btn" data-act="newLead">פנייה חדשה</button></div>
     ${heroHTML(c)}
+    <section class="fu" aria-label="הפולואפים שלי">
+      <div class="fu-head"><h2>הפולואפים שלי</h2><span class="small muted">${over.length ? `קודם כול ${over.length === 1 ? 'הפנייה שבאיחור' : `${over.length} הפניות שבאיחור`}` : today.length ? 'אין איחורים. כל הכבוד.' : 'אין פולואפים פתוחים להיום.'}</span></div>
+      <div class="fu-tiles">${tile('fu-over', 'red', over.length, 'באיחור')}${tile('fu-today', 'amber', today.length, 'להיום')}${tile('fu-new', 'blue', newOnes.length, 'פניות חדשות')}${tile('fu-week', 'grey', week.length, 'בהמשך השבוע')}</div>
+    </section>
     ${done ? `<div class="empty"><strong>סיימת את כל הפעולות להיום</strong>פניות חדשות ופולואפים שייקבעו יופיעו כאן.</div>` : ''}
-    ${sec('באיחור', over)}${sec('פעולות להיום', today)}${sec('פניות חדשות שממתינות למענה', newOnes)}`;
+    ${sec('fu-over', 'red', 'alert', 'באיחור', over)}${sec('fu-today', 'amber', 'today', 'פולואפים להיום', today)}${sec('fu-new', 'blue', 'leads', 'פניות חדשות שממתינות למענה', newOnes)}${sec('fu-week', 'grey', 'today', 'בהמשך השבוע', week)}`;
 };
 
 VIEWS.leads = c => {
@@ -1546,11 +1589,11 @@ ACTIONS.newLead = () => {
 ACTIONS.editLead = d => {
   const c = ctx(); const l = Store.get('leads', d.id); const b = bizOf(l.bizId);
   const s = openSheet({
-    title: 'עריכת פרטי פנייה', body: leadFields(l, c, b) + '<div class="err" data-err></div>', foot: `<button class="btn primary" data-save>שמירה</button>${c.admin || c.role === 'manager' ? `<button class="btn danger" data-del style="flex:0 0 auto">מחיקת הפנייה</button>` : ''}`, onMount: el => {
+    title: 'עריכת פרטי פנייה', body: leadFields(l, c, b) + '<div class="err" data-err></div>', foot: `<button class="btn primary" data-save>שמירה</button>${c.admin || c.role === 'manager' || (c.role === 'rep' && l.ownerId === c.personId) ? `<button class="btn danger" data-del style="flex:0 0 auto">מחיקת הפנייה</button>` : ''}`, onMount: el => {
       const del = el.querySelector('[data-del]');
       if (del) del.onclick = async () => {
         const cur = Store.get('leads', l.id); if (!cur) return;
-        const msg = `למחוק את הפנייה של ${cur.name || 'הלקוח'}? הפנייה, ההיסטוריה שלה והקבצים שצורפו אליה יימחקו לצמיתות, ואי אפשר לשחזר אותם.${isWon(cur) ? ' זו עסקה סגורה, ולכן היא תרד גם מהיעד ומהדירוג.' : ''}`;
+        const msg = `למחוק את הפנייה של ${cur.name || 'הלקוח'}? הפנייה, ההיסטוריה שלה והקבצים שצורפו אליה יימחקו לצמיתות, ואי אפשר לשחזר אותם.${isWon(cur) ? ' זו עסקה סגורה, ולכן היא תרד גם מהיעד ומהדירוג.' : ''}${c.role === 'rep' ? ' מנהל העסק יקבל הודעה על המחיקה.' : ''}`;
         if (!await askConfirm(msg, 'מחיקה לצמיתות', true)) return;
         try {
           const paths = (cur.files || []).map(f => f.path).filter(Boolean);
@@ -2105,7 +2148,7 @@ function updateBell() {
   const n = Notifs.unread();
   $$('[data-bellcount]').forEach(el => { el.textContent = n > 99 ? '99+' : String(n); el.classList.toggle('hidden', !n); });
 }
-const bellHTML = () => Store.mode === 'remote' ? `<button class="btn ghost iconbtn bell" data-bell aria-label="התראות">${ico('bell', 22)}<span class="bellcount hidden" data-bellcount></span></button>` : '';
+const bellHTML = () => Store.mode === 'remote' ? `<button class="btn bell" data-bell aria-label="התראות">${ico('bell', 20)}<span class="bell-t">התראות</span><span class="bellcount hidden" data-bellcount></span></button>` : '';
 document.addEventListener('click', e => { if (e.target.closest('[data-bell]')) { e.preventDefault(); openNotifSheet(); } });
 
 function pushSupport() {
@@ -2138,7 +2181,8 @@ function openNotifSheet() {
   const draw = () => {
     const items = Notifs.list;
     return `<div class="spread"><span class="small muted">${Notifs.unread()} שלא נקראו</span>${Notifs.unread() ? `<button class="btn sm ghost" data-readall>סימון הכול כנקרא</button>` : ''}</div>
-    ${items.length ? `<div class="list">${items.map(n => `<div class="item clickable" data-nid="${n.id}" ${n.read_at ? 'style="opacity:.6"' : ''}><span class="stripe ${n.read_at ? '' : 'blue'}"></span><div class="body"><span class="name" style="font-size:15px">${esc(n.title)}</span>${n.body ? `<span class="summary">${esc(n.body)}</span>` : ''}<span class="meta num">${esc(fmtWhen(n.created_at))}</span></div></div>`).join('')}</div>` : `<div class="empty">אין עדיין התראות.</div>`}
+    ${items.length ? `<div class="list">${items.map(n => `<div class="item clickable" data-nid="${n.id}" ${n.read_at ? 'style="opacity:.6"' : ''}><span class="stripe ${n.read_at ? '' : 'blue'}"></span><div class="body"><span class="name" style="font-size:15px">${esc(n.title)}</span>${n.body ? `<span class="summary">${esc(n.body)}</span>` : ''}<span class="meta num">${esc(fmtWhen(n.created_at))}</span></div></div>`).join('')}</div>` : `<div class="empty"><strong>אין עדיין התראות</strong>${ctx().admin ? 'כאן יופיעו: התנגדות חדשה מהשטח, קובץ שצורף, שאלון שהוגש, עסק עם 5 פניות באיחור או יותר, יום לפני סקירה, יעד שמנהל שינה, משוב על המערכת, ונציג שמחק פנייה.' : ctx().role === 'manager' ? 'כאן יופיעו: ליד חדש בלי מענה, פנייה באיחור ממושך, שיחות בלי סגירה, אבני דרך ביעד, סיכום שבועי, ונציג שמחק פנייה.' : 'כאן יופיעו: פולואפ שמתקרב, פנייה שעברה לאיחור, ליד חדש ששויך אליך, סיכום בוקר ומשוב מהמנהל.'}</div>`}
+    ${ctx().admin && activeBiz() ? `<div class="card spread"><div><b>כללי ההתראות של ${esc(activeBiz().name)}</b><div class="small muted">מה נשלח, למי ומתי. אפשר לכבות או לשנות כל כלל.</div></div><button class="btn sm" data-rules>הגדרה</button></div>` : ''}
     <div class="card stack" style="gap:8px"><b>התראות בטלפון</b><div data-pushbox>${pushStatusHTML()}</div><div class="small" data-pushmsg role="status"></div></div>`;
   };
   openSheet({
@@ -2154,6 +2198,7 @@ function openNotifSheet() {
           }
           return;
         }
+        if (e.target.closest('[data-rules]')) { api.close(); ACTIONS.notifRules({ id: activeBiz().id }); return; }
         if (e.target.closest('[data-readall]')) { await Notifs.markRead(Notifs.list.map(n => n.id)); api.setBody(draw()); return; }
         const msg = el.querySelector('[data-pushmsg]');
         if (e.target.closest('[data-pushon]')) { msg.textContent = 'מחבר…'; try { const er = await enablePush(); msg.textContent = er || '✓ המכשיר מחובר להתראות.'; } catch { msg.textContent = 'החיבור נכשל. נסו שוב.'; } return; }
@@ -2184,6 +2229,7 @@ const RULES = [
   ['review', 'יום לפני בדיקה במחזור שיפור', 'אתה'],
   ['feedback', 'משוב חדש על המערכת', 'אתה'],
   ['teamWin', 'חגיגה לצוות כשמישהו סוגר עסקה (בלי שם הלקוח וסכום)', 'כל הצוות'],
+  ['leadDeleted', 'נציג מחק פנייה', 'בעל העסק + אתה'],
   ['quiet', 'שעות שקטות (לילה ושבת)', 'כולם']];
 const RULE_DEFAULTS = { due: { minutes: 15 }, morning: { time: '08:30' }, noResp: { minutes: 60 }, overdueDay: { hours: 24 }, noClose: { calls: 10 }, bizOverdue: { count: 5 } };
 ACTIONS.notifRules = d => {
@@ -2551,6 +2597,7 @@ ACTIONS.editMission = () => {
     }
   });
 };
+ACTIONS.scrollTo = d => { const el = document.getElementById(d.to); if (el) el.scrollIntoView({ behavior: Fun.calm() ? 'auto' : 'smooth', block: 'start' }); };
 ACTIONS.toggleSound = () => { Fun.setSound(!Fun.soundOn()); toast(Fun.soundOn() ? 'צלילי חגיגה פועלים' : 'צלילי חגיגה כבויים'); render(); };
 ACTIONS.testCelebrate = () => { Fun.unlock(); Fun.celebrate('win', 'ככה זה נראה כשנציג סוגר עסקה'); };
 

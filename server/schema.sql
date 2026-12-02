@@ -299,7 +299,7 @@ create policy ins on public.leads for insert to authenticated with check (public
 create policy upd on public.leads for update to authenticated
   using (public.is_admin() or public.is_mgr(biz_id) or (biz_id = public.my_biz() and owner_id = public.my_pid()))
   with check (public.is_admin() or public.is_mgr(biz_id) or (biz_id = public.my_biz() and owner_id = public.my_pid()));
-create policy del on public.leads for delete to authenticated using (public.is_admin() or public.is_mgr(biz_id));
+create policy del on public.leads for delete to authenticated using (public.is_admin() or public.is_mgr(biz_id) or (public.my_role() = 'rep' and public.in_biz(biz_id) and owner_id = public.my_pid()));
 -- services
 create policy sel on public.services for select to authenticated using (public.in_biz(biz_id));
 create policy wr on public.services for all to authenticated using (public.is_admin() or public.is_mgr(biz_id)) with check (public.is_admin() or public.is_mgr(biz_id));
@@ -468,7 +468,7 @@ language sql stable security definer set search_path = public as $$
     'noResp', '{"on":true,"minutes":60}'::jsonb, 'overdueDay', '{"on":true,"hours":24}'::jsonb, 'noClose', '{"on":true,"calls":10}'::jsonb,
     'goalSteps', '{"on":true}'::jsonb, 'weekly', '{"on":true}'::jsonb, 'objNew', '{"on":true}'::jsonb, 'files', '{"on":true}'::jsonb,
     'forms', '{"on":true}'::jsonb, 'bizOverdue', '{"on":true,"count":5}'::jsonb, 'review', '{"on":true}'::jsonb,
-    'goalChange', '{"on":true}'::jsonb, 'feedback', '{"on":true}'::jsonb, 'quiet', '{"on":true}'::jsonb, 'teamWin', '{"on":true}'::jsonb
+    'goalChange', '{"on":true}'::jsonb, 'feedback', '{"on":true}'::jsonb, 'quiet', '{"on":true}'::jsonb, 'teamWin', '{"on":true}'::jsonb, 'leadDeleted', '{"on":true}'::jsonb
   )->p_key, '{}'::jsonb) || coalesce((select data->'notifRules'->p_key from biz where id = p_biz), '{}'::jsonb)
 $$;
 create or replace function public.rule_on(p_biz text, p_key text) returns boolean
@@ -826,6 +826,19 @@ insert into public.forms(id, data) values ('tplsys', '{"bizId":"global","title":
   {"id":"q4","label":"מה חסר לך?","type":"long","required":false},
   {"id":"q5","label":"צילום מסך של משהו שלא עבד (אם יש)","type":"file","required":false}]}'::jsonb)
 on conflict (id) do nothing;
+
+-- a rep deleted one of their leads: tell the manager and Ron (the lead itself is gone)
+create or replace function public.ev_leads_del() returns trigger language plpgsql security definer set search_path = public as $$
+declare actor text := public.my_pid();
+begin
+  if public.my_role() = 'rep' and public.rule_on(old.biz_id, 'leadDeleted') then
+    perform public.notif_mgrs(old.biz_id, 'leadDeleted', public.person_name(actor) || ' מחק/ה פנייה', coalesce(old.data->>'name', 'פנייה') || coalesce(' · ' || nullif(old.data->>'phone', ''), ''), '#leads', 'del:' || old.id);
+    perform public.notif_add(old.biz_id, 'admin', 'leadDeleted', public.person_name(actor) || ' מחק/ה פנייה · ' || public.biz_name(old.biz_id), coalesce(old.data->>'name', 'פנייה') || coalesce(' · ' || nullif(old.data->>'phone', ''), ''), '#leads', 'del:' || old.id || ':admin');
+  end if;
+  return old;
+end $$;
+drop trigger if exists ev_leads_del on public.leads;
+create trigger ev_leads_del after delete on public.leads for each row execute function public.ev_leads_del();
 
 -- ---------- live updates ----------
 do $$ declare t text; begin

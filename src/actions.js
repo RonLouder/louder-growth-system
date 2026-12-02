@@ -216,11 +216,11 @@ ACTIONS.newLead = () => {
 ACTIONS.editLead = d => {
   const c = ctx(); const l = Store.get('leads', d.id); const b = bizOf(l.bizId);
   const s = openSheet({
-    title: 'עריכת פרטי פנייה', body: leadFields(l, c, b) + '<div class="err" data-err></div>', foot: `<button class="btn primary" data-save>שמירה</button>${c.admin || c.role === 'manager' ? `<button class="btn danger" data-del style="flex:0 0 auto">מחיקת הפנייה</button>` : ''}`, onMount: el => {
+    title: 'עריכת פרטי פנייה', body: leadFields(l, c, b) + '<div class="err" data-err></div>', foot: `<button class="btn primary" data-save>שמירה</button>${c.admin || c.role === 'manager' || (c.role === 'rep' && l.ownerId === c.personId) ? `<button class="btn danger" data-del style="flex:0 0 auto">מחיקת הפנייה</button>` : ''}`, onMount: el => {
       const del = el.querySelector('[data-del]');
       if (del) del.onclick = async () => {
         const cur = Store.get('leads', l.id); if (!cur) return;
-        const msg = `למחוק את הפנייה של ${cur.name || 'הלקוח'}? הפנייה, ההיסטוריה שלה והקבצים שצורפו אליה יימחקו לצמיתות, ואי אפשר לשחזר אותם.${isWon(cur) ? ' זו עסקה סגורה, ולכן היא תרד גם מהיעד ומהדירוג.' : ''}`;
+        const msg = `למחוק את הפנייה של ${cur.name || 'הלקוח'}? הפנייה, ההיסטוריה שלה והקבצים שצורפו אליה יימחקו לצמיתות, ואי אפשר לשחזר אותם.${isWon(cur) ? ' זו עסקה סגורה, ולכן היא תרד גם מהיעד ומהדירוג.' : ''}${c.role === 'rep' ? ' מנהל העסק יקבל הודעה על המחיקה.' : ''}`;
         if (!await askConfirm(msg, 'מחיקה לצמיתות', true)) return;
         try {
           const paths = (cur.files || []).map(f => f.path).filter(Boolean);

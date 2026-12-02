@@ -52,6 +52,7 @@ function shell(c, r, inner) {
   return `${viewBanner}${stale}${local}${backupBanner}<div class="shell">
   <aside class="side" aria-label="ניווט">
     <div class="brandline"><img class="logo" src="${LOGO}" alt="LOUDER"><span class="appname">Louder Growth System</span></div>
+    ${Store.mode === 'remote' && !c.viewing ? `<button class="navnotif" data-bell>${ico('bell', 18)}<span>התראות</span><span class="bellcount hidden" data-bellcount></span></button>` : ''}
     <nav class="nav">${nav.side.map(([k, l]) => k === 'sec' ? `<div class="sec">${esc(l)}</div>` : `<a href="#${k}" class="${cur === k ? 'on' : ''}"${cur === k ? ' aria-current="page"' : ''}>${ico(NAV_ICON[k] || 'leads', 18)}<span>${esc(l)}</span></a>`).join('')}</nav>
     ${(() => { const nm = c.admin ? ADMIN_NAME : c.person ? c.person.name : ''; const ini = String(nm).trim().split(/\s+/).map(w => w[0] || '').slice(0, 2).join(''); return nm ? `<div class="who"><span class="avatar" aria-hidden="true">${esc(ini)}</span><span class="whot"><b>${esc(nm)}</b><span>${esc(c.admin ? 'מנהל המערכת' : roleLabel(c.role))}</span></span>${Store.mode === 'remote' && !c.viewing ? `<button class="whoout" data-logout aria-label="יציאה מהמערכת" title="יציאה">${ico('out', 18)}</button>` : ''}</div>` : ''; })()}
   </aside>
@@ -186,14 +187,22 @@ VIEWS.today = c => {
   const newOnes = mine.filter(l => !ids.has(l.id) && l.stage === 'new').sort((a, b) => (a.createdAt || '').localeCompare(b.createdAt || ''));
   newOnes.forEach(l => ids.add(l.id));
   const today = mine.filter(l => !ids.has(l.id) && isToday(l)).sort((a, b) => a.nextAt.localeCompare(b.nextAt));
-  S.queue = [...over, ...today, ...newOnes].map(l => l.id);
-  const sec = (t, arr, extra = '') => arr.length ? `<div class="sect-h"><h2>${t} <span class="muted num">(${arr.length})</span></h2>${extra}</div><div class="list">${arr.map(l => leadRow(l, { queue: 'today' })).join('')}</div>` : '';
+  today.forEach(l => ids.add(l.id));
+  const wkEnd = addDays(dayStart(), 8);
+  const week = mine.filter(l => !ids.has(l.id) && l.nextAt && new Date(l.nextAt) < wkEnd).sort((a, b) => a.nextAt.localeCompare(b.nextAt));
+  S.queue = [...over, ...today, ...newOnes, ...week].map(l => l.id);
+  const sec = (id, tone, icon, t, arr) => arr.length ? `<section class="fu-sec" id="${id}"><div class="sect-h tone-${tone}"><h2>${ico(icon, 18)}<span>${t}</span><span class="cnt num">${arr.length}</span></h2></div><div class="list">${arr.map(l => leadRow(l, { queue: 'today' })).join('')}</div></section>` : '';
+  const tile = (id, tone, n, t) => `<button class="fu-tile tone-${tone}${n ? '' : ' zero'}" data-act="scrollTo" data-to="${id}"${n ? '' : ' disabled'}><b class="num">${n}</b><span>${t}</span></button>`;
   const done = !over.length && !today.length && !newOnes.length;
   checkWins(c);
   return `<div class="spread"><p class="muted" style="margin:0">${new Date().toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'long' })}</p><button class="btn" data-act="newLead">פנייה חדשה</button></div>
     ${heroHTML(c)}
+    <section class="fu" aria-label="הפולואפים שלי">
+      <div class="fu-head"><h2>הפולואפים שלי</h2><span class="small muted">${over.length ? `קודם כול ${over.length === 1 ? 'הפנייה שבאיחור' : `${over.length} הפניות שבאיחור`}` : today.length ? 'אין איחורים. כל הכבוד.' : 'אין פולואפים פתוחים להיום.'}</span></div>
+      <div class="fu-tiles">${tile('fu-over', 'red', over.length, 'באיחור')}${tile('fu-today', 'amber', today.length, 'להיום')}${tile('fu-new', 'blue', newOnes.length, 'פניות חדשות')}${tile('fu-week', 'grey', week.length, 'בהמשך השבוע')}</div>
+    </section>
     ${done ? `<div class="empty"><strong>סיימת את כל הפעולות להיום</strong>פניות חדשות ופולואפים שייקבעו יופיעו כאן.</div>` : ''}
-    ${sec('באיחור', over)}${sec('פעולות להיום', today)}${sec('פניות חדשות שממתינות למענה', newOnes)}`;
+    ${sec('fu-over', 'red', 'alert', 'באיחור', over)}${sec('fu-today', 'amber', 'today', 'פולואפים להיום', today)}${sec('fu-new', 'blue', 'leads', 'פניות חדשות שממתינות למענה', newOnes)}${sec('fu-week', 'grey', 'today', 'בהמשך השבוע', week)}`;
 };
 
 VIEWS.leads = c => {

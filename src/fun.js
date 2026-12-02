@@ -169,5 +169,6 @@ ACTIONS.editMission = () => {
     }
   });
 };
+ACTIONS.scrollTo = d => { const el = document.getElementById(d.to); if (el) el.scrollIntoView({ behavior: Fun.calm() ? 'auto' : 'smooth', block: 'start' }); };
 ACTIONS.toggleSound = () => { Fun.setSound(!Fun.soundOn()); toast(Fun.soundOn() ? 'צלילי חגיגה פועלים' : 'צלילי חגיגה כבויים'); render(); };
 ACTIONS.testCelebrate = () => { Fun.unlock(); Fun.celebrate('win', 'ככה זה נראה כשנציג סוגר עסקה'); };

@@ -31,7 +31,7 @@ function updateBell() {
   const n = Notifs.unread();
   $$('[data-bellcount]').forEach(el => { el.textContent = n > 99 ? '99+' : String(n); el.classList.toggle('hidden', !n); });
 }
-const bellHTML = () => Store.mode === 'remote' ? `<button class="btn ghost iconbtn bell" data-bell aria-label="התראות">${ico('bell', 22)}<span class="bellcount hidden" data-bellcount></span></button>` : '';
+const bellHTML = () => Store.mode === 'remote' ? `<button class="btn bell" data-bell aria-label="התראות">${ico('bell', 20)}<span class="bell-t">התראות</span><span class="bellcount hidden" data-bellcount></span></button>` : '';
 document.addEventListener('click', e => { if (e.target.closest('[data-bell]')) { e.preventDefault(); openNotifSheet(); } });
 
 function pushSupport() {
@@ -64,7 +64,8 @@ function openNotifSheet() {
   const draw = () => {
     const items = Notifs.list;
     return `<div class="spread"><span class="small muted">${Notifs.unread()} שלא נקראו</span>${Notifs.unread() ? `<button class="btn sm ghost" data-readall>סימון הכול כנקרא</button>` : ''}</div>
-    ${items.length ? `<div class="list">${items.map(n => `<div class="item clickable" data-nid="${n.id}" ${n.read_at ? 'style="opacity:.6"' : ''}><span class="stripe ${n.read_at ? '' : 'blue'}"></span><div class="body"><span class="name" style="font-size:15px">${esc(n.title)}</span>${n.body ? `<span class="summary">${esc(n.body)}</span>` : ''}<span class="meta num">${esc(fmtWhen(n.created_at))}</span></div></div>`).join('')}</div>` : `<div class="empty">אין עדיין התראות.</div>`}
+    ${items.length ? `<div class="list">${items.map(n => `<div class="item clickable" data-nid="${n.id}" ${n.read_at ? 'style="opacity:.6"' : ''}><span class="stripe ${n.read_at ? '' : 'blue'}"></span><div class="body"><span class="name" style="font-size:15px">${esc(n.title)}</span>${n.body ? `<span class="summary">${esc(n.body)}</span>` : ''}<span class="meta num">${esc(fmtWhen(n.created_at))}</span></div></div>`).join('')}</div>` : `<div class="empty"><strong>אין עדיין התראות</strong>${ctx().admin ? 'כאן יופיעו: התנגדות חדשה מהשטח, קובץ שצורף, שאלון שהוגש, עסק עם 5 פניות באיחור או יותר, יום לפני סקירה, יעד שמנהל שינה, משוב על המערכת, ונציג שמחק פנייה.' : ctx().role === 'manager' ? 'כאן יופיעו: ליד חדש בלי מענה, פנייה באיחור ממושך, שיחות בלי סגירה, אבני דרך ביעד, סיכום שבועי, ונציג שמחק פנייה.' : 'כאן יופיעו: פולואפ שמתקרב, פנייה שעברה לאיחור, ליד חדש ששויך אליך, סיכום בוקר ומשוב מהמנהל.'}</div>`}
+    ${ctx().admin && activeBiz() ? `<div class="card spread"><div><b>כללי ההתראות של ${esc(activeBiz().name)}</b><div class="small muted">מה נשלח, למי ומתי. אפשר לכבות או לשנות כל כלל.</div></div><button class="btn sm" data-rules>הגדרה</button></div>` : ''}
     <div class="card stack" style="gap:8px"><b>התראות בטלפון</b><div data-pushbox>${pushStatusHTML()}</div><div class="small" data-pushmsg role="status"></div></div>`;
   };
   openSheet({
@@ -80,6 +81,7 @@ function openNotifSheet() {
           }
           return;
         }
+        if (e.target.closest('[data-rules]')) { api.close(); ACTIONS.notifRules({ id: activeBiz().id }); return; }
         if (e.target.closest('[data-readall]')) { await Notifs.markRead(Notifs.list.map(n => n.id)); api.setBody(draw()); return; }
         const msg = el.querySelector('[data-pushmsg]');
         if (e.target.closest('[data-pushon]')) { msg.textContent = 'מחבר…'; try { const er = await enablePush(); msg.textContent = er || '✓ המכשיר מחובר להתראות.'; } catch { msg.textContent = 'החיבור נכשל. נסו שוב.'; } return; }
@@ -110,6 +112,7 @@ const RULES = [
   ['review', 'יום לפני בדיקה במחזור שיפור', 'אתה'],
   ['feedback', 'משוב חדש על המערכת', 'אתה'],
   ['teamWin', 'חגיגה לצוות כשמישהו סוגר עסקה (בלי שם הלקוח וסכום)', 'כל הצוות'],
+  ['leadDeleted', 'נציג מחק פנייה', 'בעל העסק + אתה'],
   ['quiet', 'שעות שקטות (לילה ושבת)', 'כולם']];
 const RULE_DEFAULTS = { due: { minutes: 15 }, morning: { time: '08:30' }, noResp: { minutes: 60 }, overdueDay: { hours: 24 }, noClose: { calls: 10 }, bizOverdue: { count: 5 } };
 ACTIONS.notifRules = d => {
