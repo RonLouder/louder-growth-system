@@ -27,7 +27,7 @@ const shot = async (p, n) => p.screenshot({ path: path.resolve(__dirname, n + '.
   const biz = await ev(() => Object.values(__lgs.Store.data.biz).map(b => ({ id: b.id, name: b.name })));
   const A = biz.find(b => b.name === 'קליניקת אור').id, B = biz.find(b => b.name === 'סטודיו בנייה').id;
   const copied = await ev(A => ({ f: Object.values(__lgs.Store.data.forms).filter(f => f.bizId === A).length, o: Object.values(__lgs.Store.data.objections).filter(o => o.bizId === A).length }), A);
-  log('פתיחת עסק מעתיקה תבניות כלליות', copied.f === 3 && copied.o === 4, `${copied.f} שאלונים, ${copied.o} התנגדויות`);
+  log('פתיחת עסק מעתיקה תבניות כלליות', copied.f === 3 && copied.o === 8, `${copied.f} שאלונים, ${copied.o} התנגדויות`);
 
   // ---- team
   const addPerson = async (bizId, name, role) => {
@@ -114,7 +114,7 @@ const shot = async (p, n) => p.screenshot({ path: path.resolve(__dirname, n + '.
   if (await m.locator('.sheet .sh h2', { hasText: 'העתקה' }).count()) await m.locator('.sheet').last().locator('[data-close]').click();
   await m.locator('.sheet').last().locator('[data-close]').click(); await m.waitForTimeout(200);
   const draft = await mSheet().locator('[name=note]').inputValue();
-  log('בדיקה 3: עזרה בזמן שיחה — הטיוטה נשמרת אחרי חזרה מההתנגדויות', draft === 'אמרה שזה יקר לה, משווה לקליניקה אחרת' && /תקציב/.test(found), `נמצא: ${found.slice(0, 30)}…`);
+  log('בדיקה 3: עזרה בזמן שיחה — הטיוטה נשמרת אחרי חזרה מההתנגדויות', draft === 'אמרה שזה יקר לה, משווה לקליניקה אחרת' && /יקר ביחס למה/.test(found), `נמצא: ${found.slice(0, 30)}…`);
   await mSheet().locator('[data-close]').click();
 
   // failure path: save fails, text kept
