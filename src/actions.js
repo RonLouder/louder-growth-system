@@ -17,7 +17,7 @@ ACTIONS.overdueOf = d => { if (ctx().admin) S.bizId = d.id; S.filters = { when: 
 ACTIONS.overdueRep = d => { S.filters = { when: 'overdue', owner: d.id }; go('leads'); };
 ACTIONS.openCycle = d => go('cycle-' + d.id);
 ACTIONS.viewAs = d => { S.viewAs = d.id; S.filters = {}; location.hash = ''; render(); window.scrollTo(0, 0); };
-ACTIONS.copyObj = (d, el) => { const o = Store.get('objections', d.id); if (o) copyText(o.quick, el); };
+ACTIONS.copyObj = (d, el) => { const o = Store.get('objections', d.id); if (!o) return; const f = d.fu != null && d.fu !== '' ? (o.followups || []).filter(x => x.if || x.say)[+d.fu] : null; copyText(f ? f.say : o.quick, el); };
 
 /* ---------- business codes, login details, export ---------- */
 async function putWithCode(col, id, extra) {
@@ -334,7 +334,7 @@ function openObjSheet(bizId) {
   openSheet({
     title: 'התנגדויות ותשובות', wide: true, body: objLibraryHTML(c, b, '', true), onMount: el => {
       const q = el.querySelector('[data-objq]');
-      q.oninput = () => { el.querySelector('[data-objlist]').innerHTML = objList(b.id, q.value).map(o => objCard(o, null)).join('') || '<div class="empty">לא נמצאה תשובה מתאימה.</div>'; };
+      q.oninput = () => { el.querySelector('[data-objlist]').innerHTML = objList(b.id, q.value).map((o, i) => objCard(o, null, !!q.value.trim() && i === 0)).join('') || '<div class="empty">לא נמצאה תשובה מתאימה.</div>'; };
     }
   });
 }
@@ -428,11 +428,13 @@ function objEditor(o, { propose } = {}) {
   const fus = o.followups && o.followups.length ? o.followups : [{ if: '', say: '' }];
   return `${fld('מה הלקוח אומר', inp('says', o.says), { req: 1 })}${propose ? '' : fld('מילות חיפוש', inp('keywords', o.keywords), { hint: 'מילים נוספות שהלקוח עשוי להגיד, מופרדות ברווח' })}
   ${fld(propose ? 'מה עבד לך / מה היית עונה' : 'משפט קצר שאפשר לומר עכשיו', area('quick', o.quick), { req: !propose })}
+  ${propose ? '' : `<label class="checkline"><input type="checkbox" name="common" ${o.common ? 'checked' : ''}> התנגדות נפוצה (תופיע ראשונה, מסומנת)</label>`}
   ${propose ? '' : fld('שאלת בירור', area('clarify', o.clarify)) + `<div class="field"><span class="lbl">תשובות המשך לפי תגובת הלקוח</span><div class="stack" data-fus>${fus.map(f => `<div class="grid2" data-fu><input type="text" value="${esc(f.if)}" data-if placeholder="אם הלקוח…" aria-label="אם הלקוח"><input type="text" value="${esc(f.say)}" data-say placeholder="אומרים…" aria-label="אומרים"></div>`).join('')}</div><button type="button" class="btn sm" data-addfu style="align-self:flex-start">עוד תגובה</button></div>
+  ${propose ? '' : fld('שווה לזכור', area('tip', o.tip), { hint: 'משפט אחד לנציג: הטעות הנפוצה או העיקרון שחשוב לזכור בהתנגדות הזו' })}
   ${svcs.length && o.bizId !== 'global' ? `<div class="field"><span class="lbl">שירותים רלוונטיים</span>${svcs.map(s => `<label class="checkline"><input type="checkbox" data-svc value="${s.id}" ${(o.serviceIds || []).includes(s.id) ? 'checked' : ''}> ${esc(s.name)}</label>`).join('')}</div>` : ''}`}<div class="err" data-err></div>`;
 }
 function readObj(el) {
-  return { says: fv(el, 'says'), keywords: fv(el, 'keywords') || '', quick: fv(el, 'quick'), clarify: fv(el, 'clarify') || '', followups: $$('[data-fu]', el).map(r => ({ if: r.querySelector('[data-if]').value.trim(), say: r.querySelector('[data-say]').value.trim() })).filter(f => f.if || f.say), serviceIds: $$('[data-svc]:checked', el).map(x => x.value) };
+  return { says: fv(el, 'says'), keywords: fv(el, 'keywords') || '', quick: fv(el, 'quick'), clarify: fv(el, 'clarify') || '', tip: fv(el, 'tip') || '', common: !!(el.querySelector('[name=common]') || {}).checked, followups: $$('[data-fu]', el).map(r => ({ if: r.querySelector('[data-if]').value.trim(), say: r.querySelector('[data-say]').value.trim() })).filter(f => f.if || f.say), serviceIds: $$('[data-svc]:checked', el).map(x => x.value) };
 }
 ACTIONS.proposeObj = () => {
   const b = activeBiz();

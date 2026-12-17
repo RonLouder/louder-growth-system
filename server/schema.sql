@@ -468,7 +468,7 @@ language sql stable security definer set search_path = public as $$
     'noResp', '{"on":true,"minutes":60}'::jsonb, 'overdueDay', '{"on":true,"hours":24}'::jsonb, 'noClose', '{"on":true,"calls":10}'::jsonb,
     'goalSteps', '{"on":true}'::jsonb, 'weekly', '{"on":true}'::jsonb, 'objNew', '{"on":true}'::jsonb, 'files', '{"on":true}'::jsonb,
     'forms', '{"on":true}'::jsonb, 'bizOverdue', '{"on":true,"count":5}'::jsonb, 'review', '{"on":true}'::jsonb,
-    'goalChange', '{"on":true}'::jsonb, 'feedback', '{"on":true}'::jsonb, 'quiet', '{"on":true}'::jsonb, 'teamWin', '{"on":true}'::jsonb, 'leadDeleted', '{"on":true}'::jsonb
+    'goalChange', '{"on":true}'::jsonb, 'feedback', '{"on":true}'::jsonb, 'quiet', '{"on":true}'::jsonb, 'teamWin', '{"on":true}'::jsonb, 'leadDeleted', '{"on":true}'::jsonb, 'repStats', '{"on":true}'::jsonb, 'monthly', '{"on":true}'::jsonb
   )->p_key, '{}'::jsonb) || coalesce((select data->'notifRules'->p_key from biz where id = p_biz), '{}'::jsonb)
 $$;
 create or replace function public.rule_on(p_biz text, p_key text) returns boolean
@@ -614,11 +614,26 @@ create or replace function public.lead_kind(p_lead jsonb, p_stages jsonb) return
   select coalesce((select s->>'kind' from jsonb_array_elements(coalesce(p_stages, '[]')) s where s->>'key' = p_lead->>'stage' limit 1),
                   case p_lead->>'stage' when 'won' then 'won' when 'lost' then 'lost' else 'open' end)
 $$;
+-- conversion: call updates logged and deals closed in a period (one rep, or the whole team when p_pid is null)
+create or replace function public.conv_stats(p_biz text, p_pid text, p_from timestamptz, p_to timestamptz, p_stages jsonb)
+returns table(calls int, closes int) language sql stable security definer set search_path = public as $$
+  select (select count(*)::int from leads le, jsonb_array_elements(coalesce(le.data->'history', '[]')) h
+           where le.biz_id = p_biz and h->>'type' = 'call' and (p_pid is null or h->>'by' = p_pid)
+             and (h->>'t')::timestamptz >= p_from and (h->>'t')::timestamptz < p_to),
+         (select count(*)::int from leads where biz_id = p_biz and public.lead_kind(data, p_stages) = 'won'
+             and (p_pid is null or data->>'closedBy' = p_pid) and data->>'closedAt' is not null
+             and (data->>'closedAt')::timestamptz >= p_from and (data->>'closedAt')::timestamptz < p_to)
+$$;
+create or replace function public.conv_txt(p_calls int, p_closes int) returns text language sql immutable as $$
+  select p_calls || ' שיחות · ' || p_closes || ' סגירות' || case when p_calls > 0 then ' · ' || round(p_closes * 100.0 / p_calls) || '% המרה' else '' end
+$$;
+revoke all on function public.conv_stats(text, text, timestamptz, timestamptz, jsonb) from public, anon, authenticated;
+
 create or replace function public.notif_tick() returns jsonb
 language plpgsql volatile security definer set search_path = public as $$
 declare b record; l record; r record; g record; c record; k jsonb;
   tz text; lnow timestamp; ltoday date; first_stage text; mins int; n int; m text; actual numeric; step int; pct numeric;
-  cnt_over int; cnt_today int; cnt_new int; made int := 0;
+  cnt_over int; cnt_today int; cnt_new int; made int := 0; cs record; ps record; p_from timestamptz; p_to timestamptz; lines text;
 begin
   perform set_config('lgs.no_kick', '1', true);
   for b in select id, data from biz where coalesce(data->>'status', 'setup') in ('setup', 'active') loop
@@ -690,8 +705,10 @@ begin
                count(*) filter (where data->>'stage' = first_stage)
           into cnt_over, cnt_today, cnt_new
           from leads where biz_id = b.id and owner_id = r.id and public.lead_kind(data, b.data->'stages') = 'open';
-        if cnt_over + cnt_today + cnt_new > 0 then
-          perform public.notif_add(b.id, r.id, 'morning', 'בוקר טוב! היום שלך', cnt_today || ' פעולות להיום · ' || cnt_over || ' באיחור · ' || cnt_new || ' חדשות', '#today', 'morning:' || r.id || ':' || ltoday);
+        select * into cs from public.conv_stats(b.id, r.id, (ltoday - 1)::timestamp at time zone tz, ltoday::timestamp at time zone tz, b.data->'stages');
+        if cnt_over + cnt_today + cnt_new > 0 or cs.calls > 0 then
+          perform public.notif_add(b.id, r.id, 'morning', 'בוקר טוב! היום שלך', cnt_today || ' פעולות להיום · ' || cnt_over || ' באיחור · ' || cnt_new || ' חדשות'
+            || case when cs.calls > 0 then '. אתמול: ' || public.conv_txt(cs.calls, cs.closes) else '' end, '#today', 'morning:' || r.id || ':' || ltoday);
         end if;
       end loop;
     end if;
@@ -700,7 +717,39 @@ begin
       select count(*), coalesce(sum((data->>'dealAmount')::numeric), 0) into n, actual from leads
         where biz_id = b.id and public.lead_kind(data, b.data->'stages') = 'won' and (data->>'closedAt')::timestamptz > now() - interval '7 days';
       select count(*) into cnt_over from leads where biz_id = b.id and public.lead_kind(data, b.data->'stages') = 'open' and (data->>'nextAt')::timestamptz < now();
-      perform public.notif_mgrs(b.id, 'weekly', 'סיכום שבועי · ' || (b.data->>'name'), n || ' עסקאות נסגרו השבוע (₪' || to_char(actual, 'FM999,999,999') || ') · ' || cnt_over || ' פניות באיחור עכשיו', '#dash', 'weekly:' || b.id || ':' || ltoday);
+      p_from := (ltoday - 7)::timestamp at time zone tz; p_to := ltoday::timestamp at time zone tz;
+      select * into cs from public.conv_stats(b.id, null, p_from, p_to, b.data->'stages');
+      perform public.notif_mgrs(b.id, 'weekly', 'סיכום שבועי · ' || (b.data->>'name'), n || ' עסקאות נסגרו השבוע (₪' || to_char(actual, 'FM999,999,999') || ') · ' || cnt_over || ' פניות באיחור עכשיו'
+        || case when cs.calls > 0 then '. הצוות: ' || public.conv_txt(cs.calls, cs.closes) else '' end, '#dash', 'weekly:' || b.id || ':' || ltoday);
+    end if;
+    -- weekly personal summary for each rep (Sunday morning, previous 7 days)
+    if public.rule_on(b.id, 'repStats') and extract(isodow from lnow) = 7 and lnow::time >= time '08:30' and lnow::time < time '11:00' then
+      p_from := (ltoday - 7)::timestamp at time zone tz; p_to := ltoday::timestamp at time zone tz;
+      for r in select p.id from people p where p.biz_id = b.id and p.role = 'rep' and p.active loop
+        select * into cs from public.conv_stats(b.id, r.id, p_from, p_to, b.data->'stages');
+        if cs.calls > 0 or cs.closes > 0 then
+          perform public.notif_add(b.id, r.id, 'repStats', 'הסיכום השבועי שלך', public.conv_txt(cs.calls, cs.closes), '#today', 'repweek:' || r.id || ':' || ltoday);
+        end if;
+      end loop;
+    end if;
+    -- monthly summary (1st of the month, previous calendar month): each rep, the manager and Ron
+    if extract(day from lnow) = 1 and lnow::time >= time '08:30' and lnow::time < time '11:00' then
+      p_to := date_trunc('month', lnow)::timestamp at time zone tz; p_from := (date_trunc('month', lnow) - interval '1 month')::timestamp at time zone tz;
+      lines := '';
+      for r in select p.id from people p where p.biz_id = b.id and p.role = 'rep' and p.active order by p.id loop
+        select * into ps from public.conv_stats(b.id, r.id, p_from, p_to, b.data->'stages');
+        if public.rule_on(b.id, 'repStats') and (ps.calls > 0 or ps.closes > 0) then
+          perform public.notif_add(b.id, r.id, 'repStats', 'הסיכום החודשי שלך · ' || to_char(p_from at time zone tz, 'MM/YYYY'), public.conv_txt(ps.calls, ps.closes), '#today', 'repmonth:' || r.id || ':' || to_char(p_from at time zone tz, 'YYYY-MM'));
+        end if;
+        if ps.calls > 0 then lines := lines || ' · ' || public.person_name(r.id) || ' ' || round(ps.closes * 100.0 / ps.calls) || '%'; end if;
+      end loop;
+      if public.rule_on(b.id, 'monthly') then
+        select * into cs from public.conv_stats(b.id, null, p_from, p_to, b.data->'stages');
+        if cs.calls > 0 or cs.closes > 0 then
+          perform public.notif_mgrs(b.id, 'monthly', 'סיכום חודשי · ' || to_char(p_from at time zone tz, 'MM/YYYY'), 'הצוות: ' || public.conv_txt(cs.calls, cs.closes) || lines, '#dash', 'month:' || b.id || ':' || to_char(p_from at time zone tz, 'YYYY-MM'));
+          perform public.notif_add(b.id, 'admin', 'monthly', 'סיכום חודשי · ' || (b.data->>'name') || ' · ' || to_char(p_from at time zone tz, 'MM/YYYY'), 'הצוות: ' || public.conv_txt(cs.calls, cs.closes) || lines, '#dash', 'month:' || b.id || ':' || to_char(p_from at time zone tz, 'YYYY-MM') || ':admin');
+        end if;
+      end if;
     end if;
     -- review reminder for Ron, the day before a check in an improvement cycle
     if public.rule_on(b.id, 'review') then

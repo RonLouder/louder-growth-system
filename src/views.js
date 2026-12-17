@@ -169,7 +169,7 @@ VIEWS.dash = c => {
     <div class="card stat"><b style="color:${overdue.length ? 'var(--red)' : 'inherit'}">${overdue.length}</b><span>${overdue.length ? `<button class="linknum" data-act="overdueOf" data-id="${b.id}">פניות באיחור — הצגה</button>` : 'פניות באיחור'}</span></div>
     <div class="card stat"><b>${wonM.length}</b><span>עסקאות שנסגרו ב${esc(monthLabel(m))}</span></div></div>
     <div class="card stack"><div class="spread"><h2>יעד הצוות · ${esc(monthLabel(m))}</h2>${c.admin || c.role === 'manager' ? `<button class="btn sm" data-act="go" data-to="goals">ניהול יעדים</button>` : '<span class="chip plain">לקריאה בלבד</span>'}</div>${teamGoal ? goalBlock(teamGoal) : '<p class="muted" style="margin:0">טרם הוגדר יעד</p>'}</div>
-    ${c.admin || c.role === 'manager' ? boardHTML(b) : ''}
+    ${c.admin || c.role === 'manager' ? teamConvHTML(b) + boardHTML(b) : ''}
     <div class="sect-h"><h2>ביצועי הצוות החודש</h2></div>
     ${people.length ? `<div class="tablewrap"><table><thead><tr><th>שם</th><th>פתוחות</th><th>באיחור</th><th>נסגרו</th><th>שווי</th></tr></thead><tbody>${perRep}</tbody></table></div>` : `<div class="empty">עדיין אין אנשי צוות. ${c.admin || c.role === 'manager' ? 'הוסיפו נציגים במסך הצוות.' : ''}</div>`}
     <div class="grid2">
@@ -197,6 +197,7 @@ VIEWS.today = c => {
   checkWins(c);
   return `<div class="spread"><p class="muted" style="margin:0">${new Date().toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'long' })}</p><button class="btn" data-act="newLead">פנייה חדשה</button></div>
     ${heroHTML(c)}
+    ${myConvHTML(c)}
     <section class="fu" aria-label="הפולואפים שלי">
       <div class="fu-head"><h2>הפולואפים שלי</h2><span class="small muted">${over.length ? `קודם כול ${over.length === 1 ? 'הפנייה שבאיחור' : `${over.length} הפניות שבאיחור`}` : today.length ? 'אין איחורים. כל הכבוד.' : 'אין פולואפים פתוחים להיום.'}</span></div>
       <div class="fu-tiles">${tile('fu-over', 'red', over.length, 'באיחור')}${tile('fu-today', 'amber', today.length, 'להיום')}${tile('fu-new', 'blue', newOnes.length, 'פניות חדשות')}${tile('fu-week', 'grey', week.length, 'בהמשך השבוע')}</div>
@@ -294,26 +295,37 @@ function objList(bizId, q) {
   const n = s => String(s || '').toLowerCase().replace(/[״"'׳]/g, '');
   const qq = n(q).trim();
   if (qq) { const words = qq.split(/\s+/); arr = arr.map(o => { const hay = n([o.says, o.keywords, o.quick, o.clarify].join(' ')); const sc = words.filter(w => hay.includes(w)).length + (n(o.says).includes(qq) ? 3 : 0); return { o, sc }; }).filter(x => x.sc).sort((a, b) => b.sc - a.sc).map(x => x.o); }
-  else arr.sort((a, b) => (a.order ?? 99) - (b.order ?? 99) || a.says.localeCompare(b.says, 'he'));
+  else arr.sort((a, b) => (!!b.common - !!a.common) || (a.order ?? 99) - (b.order ?? 99) || a.says.localeCompare(b.says, 'he'));
   return arr;
 }
-function objCard(o, c) {
+// each objection is a list you open and close; each customer reply inside it opens on its own
+const OPEN = { obj: new Set(), fu: new Set() };
+document.addEventListener('toggle', e => {
+  const d = e.target; if (!(d instanceof HTMLDetailsElement)) return;
+  const set = d.dataset.oid ? OPEN.obj : d.dataset.fukey ? OPEN.fu : null; if (!set) return;
+  const k = d.dataset.oid || d.dataset.fukey; d.open ? set.add(k) : set.delete(k);
+}, true);
+function objCard(o, c, autoOpen) {
   const svcs = (o.serviceIds || []).map(id => Store.get('services', id)).filter(Boolean);
-  return `<article class="obj">
-    <div class="says">הלקוח אומר: ״${esc(o.says)}״</div>
-    <div class="quick">${esc(o.quick)}</div>
-    <div class="row"><button class="btn sm" data-act="copyObj" data-id="${o.id}">${ico('copy', 16)} העתקה</button>${c && c.admin ? `<button class="btn sm ghost" data-act="editObj" data-id="${o.id}">עריכה</button>` : ''}</div>
-    ${(o.clarify || (o.followups || []).length || svcs.length) ? `<details><summary>שאלת בירור ותשובות המשך</summary><div class="more">
-      ${o.clarify ? `<div><b>שאלת בירור:</b> ${esc(o.clarify)}</div>` : ''}
-      ${(o.followups || []).map(f => `<div class="fu"><div class="small muted">אם הלקוח: ${esc(f.if)}</div><div>${esc(f.say)}</div></div>`).join('')}
-      ${svcs.length ? `<div><b>שירותים רלוונטיים:</b> ${svcs.map(s => `<button class="linknum" data-act="viewService" data-id="${s.id}">${esc(s.name)}</button>`).join(' · ')}</div>` : ''}
-    </div></details>` : ''}</article>`;
+  const fus = (o.followups || []).filter(f => f.if || f.say);
+  const n = 1 + fus.length;
+  const open = autoOpen || OPEN.obj.has(o.id);
+  return `<details class="objx${o.common ? ' common' : ''}" data-oid="${o.id}"${open ? ' open' : ''}>
+    <summary><span class="objx-says">״${esc(o.says)}״</span><span class="objx-meta">${o.common ? '<span class="chip amber">נפוצה</span>' : ''}<span class="objx-n">${n === 1 ? 'תשובה אחת' : `${n} תשובות`}</span>${ico('chev', 18)}</span></summary>
+    <div class="objx-body">
+      <div class="objx-first"><div class="objx-lbl">עונים קודם</div><p class="quick">${esc(o.quick)}</p>
+        <div class="row"><button class="btn sm" data-act="copyObj" data-id="${o.id}">${ico('copy', 16)} העתקה</button>${c && c.admin ? `<button class="btn sm ghost" data-act="editObj" data-id="${o.id}">עריכה</button>` : ''}</div></div>
+      ${o.clarify ? `<div class="objx-clar"><div class="objx-lbl">שאלת בירור</div><div>${esc(o.clarify)}</div></div>` : ''}
+      ${fus.length ? `<div class="objx-lbl">ממשיכים לפי מה שהלקוח עונה</div><div class="objx-fus">${fus.map((f, i) => { const k = o.id + ':' + i; return `<details class="objx-fu" data-fukey="${k}"${OPEN.fu.has(k) ? ' open' : ''}><summary><span>הלקוח: <b>״${esc(f.if)}״</b></span>${ico('chev', 16)}</summary><div class="objx-say"><p>${esc(f.say)}</p><button class="btn sm ghost" data-act="copyObj" data-id="${o.id}" data-fu="${i}">${ico('copy', 16)} העתקה</button></div></details>`; }).join('')}</div>` : ''}
+      ${o.tip ? `<div class="objx-tip"><b>שווה לזכור</b><span>${esc(o.tip)}</span></div>` : ''}
+      ${svcs.length ? `<div class="small"><b>שירותים רלוונטיים:</b> ${svcs.map(s => `<button class="linknum" data-act="viewService" data-id="${s.id}">${esc(s.name)}</button>`).join(' · ')}</div>` : ''}
+    </div></details>`;
 }
 function objLibraryHTML(c, b, q, inSheet) {
   const arr = objList(b.id, q);
   const proposed = Store.all('objections').filter(o => o.bizId === b.id && o.status === 'proposed');
   return `<input type="search" class="searchbig" placeholder="מה הלקוח אמר? למשל: יקר, שלח לי, בודק עוד" value="${esc(q)}" ${inSheet ? 'data-objq' : 'data-input="oq"'} aria-label="חיפוש התנגדות">
-    <div class="stack" data-objlist>${arr.map(o => objCard(o, inSheet ? null : c)).join('') || `<div class="empty">${q ? 'לא נמצאה תשובה מתאימה. אפשר להציע התנגדות חדשה.' : 'עדיין אין תשובות מאושרות לעסק הזה.'}</div>`}</div>
+    <div class="stack" data-objlist>${arr.map((o, i) => objCard(o, inSheet ? null : c, !!q && i === 0)).join('') || `<div class="empty">${q ? 'לא נמצאה תשובה מתאימה. אפשר להציע התנגדות חדשה.' : 'עדיין אין תשובות מאושרות לעסק הזה.'}</div>`}</div>
     ${inSheet ? '' : `<div class="row"><button class="btn" data-act="proposeObj">הצעת התנגדות מהשטח</button>${c.admin ? `<button class="btn" data-act="newObj">תשובה חדשה</button>` : ''}</div>
     ${c.admin && proposed.length ? `<div class="sect-h"><h2>הצעות מהשטח שממתינות לאישור (${proposed.length})</h2></div><div class="list">${proposed.map(o => `<div class="item"><div class="body"><div class="name">״${esc(o.says)}״</div><div class="summary">${esc(o.quick || '')}</div><div class="meta">הוצע ע״י ${esc(personName(o.proposedBy))} · ${esc(fmtDate(o.createdAt))}</div></div><button class="btn sm primary" data-act="editObj" data-id="${o.id}">עריכה ופרסום</button></div>`).join('')}</div>` : ''}`}`;
 }

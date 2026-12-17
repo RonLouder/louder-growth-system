@@ -334,6 +334,57 @@ canvas.confetti{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:n
 .bell{gap:8px;padding:0 14px}
 .bell .bellcount{position:static;min-width:20px;height:20px;line-height:20px;border-radius:10px}
 @media (max-width:760px){.top .bell{border-color:#3f3f46;background:transparent;color:#fff;padding:0 10px}.top .bell .bell-t{display:none}}
+/* ---------- objections: open/close lists ---------- */
+.objx{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.objx.common{border-color:#f0d9a8}
+.objx>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:60px;padding:14px 18px;cursor:pointer}
+.objx>summary::-webkit-details-marker,.objx-fu>summary::-webkit-details-marker{display:none}
+.objx>summary:hover{background:#fafafa}
+.objx>summary:focus-visible,.objx-fu>summary:focus-visible{outline:2px solid var(--ink);outline-offset:-2px}
+.objx-says{font-size:17px;font-weight:700;line-height:1.35}
+.objx-meta{display:flex;align-items:center;gap:10px;flex:none;color:var(--muted)}
+.objx-n{font-size:13px;white-space:nowrap}
+.objx>summary svg,.objx-fu>summary svg{flex:none;transition:transform .2s var(--ease-out)}
+.objx[open]>summary svg,.objx-fu[open]>summary svg{transform:rotate(180deg)}
+.objx[open]>summary{border-bottom:1px solid var(--line);background:#fafafa}
+.objx-body{display:flex;flex-direction:column;gap:14px;padding:16px 18px 18px}
+.objx-lbl{font-size:13px;font-weight:700;color:var(--muted);margin-bottom:4px}
+.objx-first{background:#000;color:#fff;border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.objx-first .objx-lbl{color:#a1a1aa;margin:0}
+.objx-first .quick{margin:0;font-size:18px;font-weight:600;line-height:1.5}
+.objx-first .btn{background:#fff;color:#000;border-color:#fff}
+.objx-first .btn.ghost{background:transparent;color:#fff;border-color:#3f3f46}
+.objx-clar{font-size:15px}
+.objx-fus{display:flex;flex-direction:column;gap:8px}
+.objx-fu{border:1px solid var(--line);border-radius:10px;background:#fff}
+.objx-fu>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:48px;padding:10px 14px;cursor:pointer;font-size:15px}
+.objx-fu>summary b{font-weight:700}
+.objx-fu[open]{border-color:var(--line-2);background:#fafafa}
+.objx-say{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:0 14px 12px}
+.objx-say p{margin:0;font-size:16px;font-weight:600;line-height:1.5;border-inline-start:3px solid #FF7A2F;padding-inline-start:10px}
+.objx-tip{display:flex;flex-direction:column;gap:2px;background:var(--amber-bg);color:#5c3d00;border-radius:10px;padding:12px 14px;font-size:15px;line-height:1.5}
+.objx-tip b{font-size:13px}
+@media (max-width:760px){.objx>summary{padding:14px}.objx-says{font-size:16px}.objx-body{padding:14px}.objx-n{display:none}.objx-first .quick{font-size:17px}}
+/* ---------- conversion ---------- */
+.seg{display:inline-flex;background:#f4f4f5;border-radius:10px;padding:3px;gap:2px}
+.seg button{border:0;background:transparent;font:inherit;font-size:14px;font-weight:500;color:var(--muted);padding:6px 12px;min-height:34px;border-radius:8px;cursor:pointer}
+.seg button.on{background:#fff;color:var(--ink);font-weight:700;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.seg button:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
+.conv{display:flex;flex-direction:column;gap:14px}
+.conv-nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.conv-nums>div{display:flex;flex-direction:column;gap:4px;background:#f7f7f8;border-radius:12px;padding:14px 16px}
+.conv-nums b{font-size:30px;font-weight:800;letter-spacing:-.03em;line-height:1}
+.conv-nums span{font-size:14px;color:var(--muted)}
+.conv-nums .conv-pct{background:#000;color:#fff}
+.conv-nums .conv-pct b{background:var(--hot);-webkit-background-clip:text;background-clip:text;color:transparent}
+.conv-nums .conv-pct span{color:#a1a1aa}
+.tablewrap.flat{border:0;border-radius:0}
+tfoot td{font-weight:700;border-top:2px solid var(--line-2);background:#fafafa}
+.cpct{display:inline-block;min-width:44px;font-weight:700}
+.cbar{display:inline-block;vertical-align:middle;width:90px;height:6px;border-radius:3px;background:#ececef;overflow:hidden;margin-inline-start:8px}
+.cbar i{display:block;height:100%;background:var(--hot-rtl);border-radius:3px}
+@media (max-width:760px){.conv .spread{flex-wrap:wrap;gap:10px}.conv-nums b{font-size:24px}.conv-nums>div{padding:12px}.cbar{width:50px}}
+@media (max-width:760px){.cele>div{padding:18px 24px;max-width:88vw}.cele span{font-size:30px;text-align:center}}
 
 </style>
 </head>
@@ -686,6 +737,7 @@ const ICON = {
   phone: '<path d="M5 3h4l2 5-3 2a11 11 0 0 0 6 6l2-3 5 2v4a2 2 0 0 1-2 2A18 18 0 0 1 3 5a2 2 0 0 1 2-2z"/>', wa: '<path d="M4 20l1.3-4A8 8 0 1 1 8 18.7z"/><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1-1.6-2-1-1 .8a4 4 0 0 1-2.2-2.2l.8-1-1-2z"/>',
   copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>', close: '<path d="M6 6l12 12M18 6 6 18"/>',
   up: '<path d="M12 19V5M5 12l7-7 7 7"/>', bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 21a2 2 0 0 0 4 0"/>', down: '<path d="M12 5v14M19 12l-7 7-7-7"/>', star: '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
+  chev: '<path d="m6 9 6 6 6-6"/>',
   target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2"/>', cycle: '<path d="M20 11a8 8 0 0 0-14.5-4.5M4 13a8 8 0 0 0 14.5 4.5"/><path d="M5 3v4h4M19 21v-4h-4"/>',
   form: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"/>', tag: '<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.3"/>',
   team: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.2a6.5 6.5 0 0 1 3.5 5.8"/>', card: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="11" r="2"/><path d="M5.5 16a3 3 0 0 1 6 0M14 10h4M14 14h3"/>',
@@ -1069,7 +1121,7 @@ VIEWS.dash = c => {
     <div class="card stat"><b style="color:${overdue.length ? 'var(--red)' : 'inherit'}">${overdue.length}</b><span>${overdue.length ? `<button class="linknum" data-act="overdueOf" data-id="${b.id}">פניות באיחור — הצגה</button>` : 'פניות באיחור'}</span></div>
     <div class="card stat"><b>${wonM.length}</b><span>עסקאות שנסגרו ב${esc(monthLabel(m))}</span></div></div>
     <div class="card stack"><div class="spread"><h2>יעד הצוות · ${esc(monthLabel(m))}</h2>${c.admin || c.role === 'manager' ? `<button class="btn sm" data-act="go" data-to="goals">ניהול יעדים</button>` : '<span class="chip plain">לקריאה בלבד</span>'}</div>${teamGoal ? goalBlock(teamGoal) : '<p class="muted" style="margin:0">טרם הוגדר יעד</p>'}</div>
-    ${c.admin || c.role === 'manager' ? boardHTML(b) : ''}
+    ${c.admin || c.role === 'manager' ? teamConvHTML(b) + boardHTML(b) : ''}
     <div class="sect-h"><h2>ביצועי הצוות החודש</h2></div>
     ${people.length ? `<div class="tablewrap"><table><thead><tr><th>שם</th><th>פתוחות</th><th>באיחור</th><th>נסגרו</th><th>שווי</th></tr></thead><tbody>${perRep}</tbody></table></div>` : `<div class="empty">עדיין אין אנשי צוות. ${c.admin || c.role === 'manager' ? 'הוסיפו נציגים במסך הצוות.' : ''}</div>`}
     <div class="grid2">
@@ -1097,6 +1149,7 @@ VIEWS.today = c => {
   checkWins(c);
   return `<div class="spread"><p class="muted" style="margin:0">${new Date().toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'long' })}</p><button class="btn" data-act="newLead">פנייה חדשה</button></div>
     ${heroHTML(c)}
+    ${myConvHTML(c)}
     <section class="fu" aria-label="הפולואפים שלי">
       <div class="fu-head"><h2>הפולואפים שלי</h2><span class="small muted">${over.length ? `קודם כול ${over.length === 1 ? 'הפנייה שבאיחור' : `${over.length} הפניות שבאיחור`}` : today.length ? 'אין איחורים. כל הכבוד.' : 'אין פולואפים פתוחים להיום.'}</span></div>
       <div class="fu-tiles">${tile('fu-over', 'red', over.length, 'באיחור')}${tile('fu-today', 'amber', today.length, 'להיום')}${tile('fu-new', 'blue', newOnes.length, 'פניות חדשות')}${tile('fu-week', 'grey', week.length, 'בהמשך השבוע')}</div>
@@ -1194,26 +1247,37 @@ function objList(bizId, q) {
   const n = s => String(s || '').toLowerCase().replace(/[״"'׳]/g, '');
   const qq = n(q).trim();
   if (qq) { const words = qq.split(/\s+/); arr = arr.map(o => { const hay = n([o.says, o.keywords, o.quick, o.clarify].join(' ')); const sc = words.filter(w => hay.includes(w)).length + (n(o.says).includes(qq) ? 3 : 0); return { o, sc }; }).filter(x => x.sc).sort((a, b) => b.sc - a.sc).map(x => x.o); }
-  else arr.sort((a, b) => (a.order ?? 99) - (b.order ?? 99) || a.says.localeCompare(b.says, 'he'));
+  else arr.sort((a, b) => (!!b.common - !!a.common) || (a.order ?? 99) - (b.order ?? 99) || a.says.localeCompare(b.says, 'he'));
   return arr;
 }
-function objCard(o, c) {
+// each objection is a list you open and close; each customer reply inside it opens on its own
+const OPEN = { obj: new Set(), fu: new Set() };
+document.addEventListener('toggle', e => {
+  const d = e.target; if (!(d instanceof HTMLDetailsElement)) return;
+  const set = d.dataset.oid ? OPEN.obj : d.dataset.fukey ? OPEN.fu : null; if (!set) return;
+  const k = d.dataset.oid || d.dataset.fukey; d.open ? set.add(k) : set.delete(k);
+}, true);
+function objCard(o, c, autoOpen) {
   const svcs = (o.serviceIds || []).map(id => Store.get('services', id)).filter(Boolean);
-  return `<article class="obj">
-    <div class="says">הלקוח אומר: ״${esc(o.says)}״</div>
-    <div class="quick">${esc(o.quick)}</div>
-    <div class="row"><button class="btn sm" data-act="copyObj" data-id="${o.id}">${ico('copy', 16)} העתקה</button>${c && c.admin ? `<button class="btn sm ghost" data-act="editObj" data-id="${o.id}">עריכה</button>` : ''}</div>
-    ${(o.clarify || (o.followups || []).length || svcs.length) ? `<details><summary>שאלת בירור ותשובות המשך</summary><div class="more">
-      ${o.clarify ? `<div><b>שאלת בירור:</b> ${esc(o.clarify)}</div>` : ''}
-      ${(o.followups || []).map(f => `<div class="fu"><div class="small muted">אם הלקוח: ${esc(f.if)}</div><div>${esc(f.say)}</div></div>`).join('')}
-      ${svcs.length ? `<div><b>שירותים רלוונטיים:</b> ${svcs.map(s => `<button class="linknum" data-act="viewService" data-id="${s.id}">${esc(s.name)}</button>`).join(' · ')}</div>` : ''}
-    </div></details>` : ''}</article>`;
+  const fus = (o.followups || []).filter(f => f.if || f.say);
+  const n = 1 + fus.length;
+  const open = autoOpen || OPEN.obj.has(o.id);
+  return `<details class="objx${o.common ? ' common' : ''}" data-oid="${o.id}"${open ? ' open' : ''}>
+    <summary><span class="objx-says">״${esc(o.says)}״</span><span class="objx-meta">${o.common ? '<span class="chip amber">נפוצה</span>' : ''}<span class="objx-n">${n === 1 ? 'תשובה אחת' : `${n} תשובות`}</span>${ico('chev', 18)}</span></summary>
+    <div class="objx-body">
+      <div class="objx-first"><div class="objx-lbl">עונים קודם</div><p class="quick">${esc(o.quick)}</p>
+        <div class="row"><button class="btn sm" data-act="copyObj" data-id="${o.id}">${ico('copy', 16)} העתקה</button>${c && c.admin ? `<button class="btn sm ghost" data-act="editObj" data-id="${o.id}">עריכה</button>` : ''}</div></div>
+      ${o.clarify ? `<div class="objx-clar"><div class="objx-lbl">שאלת בירור</div><div>${esc(o.clarify)}</div></div>` : ''}
+      ${fus.length ? `<div class="objx-lbl">ממשיכים לפי מה שהלקוח עונה</div><div class="objx-fus">${fus.map((f, i) => { const k = o.id + ':' + i; return `<details class="objx-fu" data-fukey="${k}"${OPEN.fu.has(k) ? ' open' : ''}><summary><span>הלקוח: <b>״${esc(f.if)}״</b></span>${ico('chev', 16)}</summary><div class="objx-say"><p>${esc(f.say)}</p><button class="btn sm ghost" data-act="copyObj" data-id="${o.id}" data-fu="${i}">${ico('copy', 16)} העתקה</button></div></details>`; }).join('')}</div>` : ''}
+      ${o.tip ? `<div class="objx-tip"><b>שווה לזכור</b><span>${esc(o.tip)}</span></div>` : ''}
+      ${svcs.length ? `<div class="small"><b>שירותים רלוונטיים:</b> ${svcs.map(s => `<button class="linknum" data-act="viewService" data-id="${s.id}">${esc(s.name)}</button>`).join(' · ')}</div>` : ''}
+    </div></details>`;
 }
 function objLibraryHTML(c, b, q, inSheet) {
   const arr = objList(b.id, q);
   const proposed = Store.all('objections').filter(o => o.bizId === b.id && o.status === 'proposed');
   return `<input type="search" class="searchbig" placeholder="מה הלקוח אמר? למשל: יקר, שלח לי, בודק עוד" value="${esc(q)}" ${inSheet ? 'data-objq' : 'data-input="oq"'} aria-label="חיפוש התנגדות">
-    <div class="stack" data-objlist>${arr.map(o => objCard(o, inSheet ? null : c)).join('') || `<div class="empty">${q ? 'לא נמצאה תשובה מתאימה. אפשר להציע התנגדות חדשה.' : 'עדיין אין תשובות מאושרות לעסק הזה.'}</div>`}</div>
+    <div class="stack" data-objlist>${arr.map((o, i) => objCard(o, inSheet ? null : c, !!q && i === 0)).join('') || `<div class="empty">${q ? 'לא נמצאה תשובה מתאימה. אפשר להציע התנגדות חדשה.' : 'עדיין אין תשובות מאושרות לעסק הזה.'}</div>`}</div>
     ${inSheet ? '' : `<div class="row"><button class="btn" data-act="proposeObj">הצעת התנגדות מהשטח</button>${c.admin ? `<button class="btn" data-act="newObj">תשובה חדשה</button>` : ''}</div>
     ${c.admin && proposed.length ? `<div class="sect-h"><h2>הצעות מהשטח שממתינות לאישור (${proposed.length})</h2></div><div class="list">${proposed.map(o => `<div class="item"><div class="body"><div class="name">״${esc(o.says)}״</div><div class="summary">${esc(o.quick || '')}</div><div class="meta">הוצע ע״י ${esc(personName(o.proposedBy))} · ${esc(fmtDate(o.createdAt))}</div></div><button class="btn sm primary" data-act="editObj" data-id="${o.id}">עריכה ופרסום</button></div>`).join('')}</div>` : ''}`}`;
 }
@@ -1390,7 +1454,7 @@ ACTIONS.overdueOf = d => { if (ctx().admin) S.bizId = d.id; S.filters = { when: 
 ACTIONS.overdueRep = d => { S.filters = { when: 'overdue', owner: d.id }; go('leads'); };
 ACTIONS.openCycle = d => go('cycle-' + d.id);
 ACTIONS.viewAs = d => { S.viewAs = d.id; S.filters = {}; location.hash = ''; render(); window.scrollTo(0, 0); };
-ACTIONS.copyObj = (d, el) => { const o = Store.get('objections', d.id); if (o) copyText(o.quick, el); };
+ACTIONS.copyObj = (d, el) => { const o = Store.get('objections', d.id); if (!o) return; const f = d.fu != null && d.fu !== '' ? (o.followups || []).filter(x => x.if || x.say)[+d.fu] : null; copyText(f ? f.say : o.quick, el); };
 
 /* ---------- business codes, login details, export ---------- */
 async function putWithCode(col, id, extra) {
@@ -1707,7 +1771,7 @@ function openObjSheet(bizId) {
   openSheet({
     title: 'התנגדויות ותשובות', wide: true, body: objLibraryHTML(c, b, '', true), onMount: el => {
       const q = el.querySelector('[data-objq]');
-      q.oninput = () => { el.querySelector('[data-objlist]').innerHTML = objList(b.id, q.value).map(o => objCard(o, null)).join('') || '<div class="empty">לא נמצאה תשובה מתאימה.</div>'; };
+      q.oninput = () => { el.querySelector('[data-objlist]').innerHTML = objList(b.id, q.value).map((o, i) => objCard(o, null, !!q.value.trim() && i === 0)).join('') || '<div class="empty">לא נמצאה תשובה מתאימה.</div>'; };
     }
   });
 }
@@ -1801,11 +1865,13 @@ function objEditor(o, { propose } = {}) {
   const fus = o.followups && o.followups.length ? o.followups : [{ if: '', say: '' }];
   return `${fld('מה הלקוח אומר', inp('says', o.says), { req: 1 })}${propose ? '' : fld('מילות חיפוש', inp('keywords', o.keywords), { hint: 'מילים נוספות שהלקוח עשוי להגיד, מופרדות ברווח' })}
   ${fld(propose ? 'מה עבד לך / מה היית עונה' : 'משפט קצר שאפשר לומר עכשיו', area('quick', o.quick), { req: !propose })}
+  ${propose ? '' : `<label class="checkline"><input type="checkbox" name="common" ${o.common ? 'checked' : ''}> התנגדות נפוצה (תופיע ראשונה, מסומנת)</label>`}
   ${propose ? '' : fld('שאלת בירור', area('clarify', o.clarify)) + `<div class="field"><span class="lbl">תשובות המשך לפי תגובת הלקוח</span><div class="stack" data-fus>${fus.map(f => `<div class="grid2" data-fu><input type="text" value="${esc(f.if)}" data-if placeholder="אם הלקוח…" aria-label="אם הלקוח"><input type="text" value="${esc(f.say)}" data-say placeholder="אומרים…" aria-label="אומרים"></div>`).join('')}</div><button type="button" class="btn sm" data-addfu style="align-self:flex-start">עוד תגובה</button></div>
+  ${propose ? '' : fld('שווה לזכור', area('tip', o.tip), { hint: 'משפט אחד לנציג: הטעות הנפוצה או העיקרון שחשוב לזכור בהתנגדות הזו' })}
   ${svcs.length && o.bizId !== 'global' ? `<div class="field"><span class="lbl">שירותים רלוונטיים</span>${svcs.map(s => `<label class="checkline"><input type="checkbox" data-svc value="${s.id}" ${(o.serviceIds || []).includes(s.id) ? 'checked' : ''}> ${esc(s.name)}</label>`).join('')}</div>` : ''}`}<div class="err" data-err></div>`;
 }
 function readObj(el) {
-  return { says: fv(el, 'says'), keywords: fv(el, 'keywords') || '', quick: fv(el, 'quick'), clarify: fv(el, 'clarify') || '', followups: $$('[data-fu]', el).map(r => ({ if: r.querySelector('[data-if]').value.trim(), say: r.querySelector('[data-say]').value.trim() })).filter(f => f.if || f.say), serviceIds: $$('[data-svc]:checked', el).map(x => x.value) };
+  return { says: fv(el, 'says'), keywords: fv(el, 'keywords') || '', quick: fv(el, 'quick'), clarify: fv(el, 'clarify') || '', tip: fv(el, 'tip') || '', common: !!(el.querySelector('[name=common]') || {}).checked, followups: $$('[data-fu]', el).map(r => ({ if: r.querySelector('[data-if]').value.trim(), say: r.querySelector('[data-say]').value.trim() })).filter(f => f.if || f.say), serviceIds: $$('[data-svc]:checked', el).map(x => x.value) };
 }
 ACTIONS.proposeObj = () => {
   const b = activeBiz();
@@ -2230,6 +2296,8 @@ const RULES = [
   ['feedback', 'משוב חדש על המערכת', 'אתה'],
   ['teamWin', 'חגיגה לצוות כשמישהו סוגר עסקה (בלי שם הלקוח וסכום)', 'כל הצוות'],
   ['leadDeleted', 'נציג מחק פנייה', 'בעל העסק + אתה'],
+  ['repStats', 'סיכום שבועי וחודשי לנציג: שיחות, סגירות ואחוז המרה', 'נציג'],
+  ['monthly', 'סיכום חודשי של הצוות עם אחוז המרה לכל נציג', 'בעל העסק + אתה'],
   ['quiet', 'שעות שקטות (לילה ושבת)', 'כולם']];
 const RULE_DEFAULTS = { due: { minutes: 15 }, morning: { time: '08:30' }, noResp: { minutes: 60 }, overdueDay: { hours: 24 }, noClose: { calls: 10 }, bizOverdue: { count: 5 } };
 ACTIONS.notifRules = d => {
@@ -2600,6 +2668,47 @@ ACTIONS.editMission = () => {
 ACTIONS.scrollTo = d => { const el = document.getElementById(d.to); if (el) el.scrollIntoView({ behavior: Fun.calm() ? 'auto' : 'smooth', block: 'start' }); };
 ACTIONS.toggleSound = () => { Fun.setSound(!Fun.soundOn()); toast(Fun.soundOn() ? 'צלילי חגיגה פועלים' : 'צלילי חגיגה כבויים'); render(); };
 ACTIONS.testCelebrate = () => { Fun.unlock(); Fun.celebrate('win', 'ככה זה נראה כשנציג סוגר עסקה'); };
+
+/* ---------- conversion: call updates logged vs deals closed ---------- */
+// "a call" = every "עדכון שיחה" a rep saves; "a close" = a lead the rep moved to a won stage. Nothing to type twice.
+function periodRange(p) {
+  const now = new Date(); const t = dayStart(now);
+  if (p === 'day') return [t, addDays(t, 1)];
+  if (p === 'week') return [addDays(t, -t.getDay()), addDays(t, 1)];
+  return [new Date(now.getFullYear(), now.getMonth(), 1), addDays(t, 1)];
+}
+function convStats(bizId, pid, from, to) {
+  let calls = 0, closes = 0;
+  for (const l of Store.all('leads')) {
+    if (l.bizId !== bizId) continue;
+    for (const h of l.history || []) if (h.type === 'call' && h.t && (!pid || h.by === pid)) { const d = new Date(h.t); if (d >= from && d < to) calls++; }
+    if (isWon(l) && l.closedAt && (!pid || l.closedBy === pid)) { const d = new Date(l.closedAt); if (d >= from && d < to) closes++; }
+  }
+  return { calls, closes, pct: calls ? Math.round(closes / calls * 100) : null };
+}
+const PERIODS = [['day', 'היום'], ['week', 'השבוע'], ['month', 'החודש']];
+const segHTML = (key, def) => { const cur = S.filters[key] || def; return `<div class="seg" role="group" aria-label="תקופה">${PERIODS.map(([k, l]) => `<button type="button" class="${cur === k ? 'on' : ''}" data-act="setPeriod" data-key="${key}" data-p="${k}" aria-pressed="${cur === k}">${l}</button>`).join('')}</div>`; };
+ACTIONS.setPeriod = d => { S.filters[d.key] = d.p; render(); };
+const pctTxt = v => v == null ? '—' : v + '%';
+function myConvHTML(c) {
+  const p = S.filters.convRep || 'day'; const [f, t] = periodRange(p); const s = convStats(c.bizId, c.personId, f, t);
+  return `<div class="card conv"><div class="spread"><h2>הביצועים שלי</h2>${segHTML('convRep', 'day')}</div>
+    <div class="conv-nums"><div><b class="num">${s.calls}</b><span>שיחות</span></div><div><b class="num">${s.closes}</b><span>סגירות</span></div><div class="conv-pct"><b class="num">${pctTxt(s.pct)}</b><span>אחוז המרה</span></div></div>
+    <p class="small muted" style="margin:0">${s.calls ? `מתוך ${s.calls} שיחות נסגרו ${s.closes}.` : 'כל עדכון שיחה שאתם שומרים נספר כאן אוטומטית.'}</p></div>`;
+}
+function teamConvHTML(b) {
+  const p = S.filters.convTeam || 'week'; const [f, t] = periodRange(p);
+  const rows = bizPeople(b.id).map(pp => ({ p: pp, ...convStats(b.id, pp.id, f, t) })).filter(r => r.p.role === 'rep' || r.calls || r.closes)
+    .sort((a, x) => ((x.pct ?? -1) - (a.pct ?? -1)) || (x.calls - a.calls));
+  if (!rows.length) return '';
+  const tot = convStats(b.id, null, f, t);
+  const bar = v => `<span class="cbar"><i style="width:${v == null ? 0 : Math.min(100, v)}%"></i></span>`;
+  return `<div class="card stack conv-team"><div class="spread"><h2>שיחות, סגירות ואחוז המרה</h2>${segHTML('convTeam', 'week')}</div>
+    <div class="tablewrap flat"><table><thead><tr><th>נציג</th><th>שיחות</th><th>סגירות</th><th>המרה</th></tr></thead><tbody>
+      ${rows.map(r => `<tr><td><b>${esc(r.p.name)}</b></td><td class="num">${r.calls}</td><td class="num">${r.closes}</td><td><span class="cpct num">${pctTxt(r.pct)}</span>${bar(r.pct)}</td></tr>`).join('')}
+    </tbody><tfoot><tr><td>כל הצוות</td><td class="num">${tot.calls}</td><td class="num">${tot.closes}</td><td><span class="cpct num">${pctTxt(tot.pct)}</span></td></tr></tfoot></table></div>
+    <p class="small muted" style="margin:0">שיחה = כל עדכון שיחה שנציג שמר. סגירה = פנייה שעברה לשלב "נסגר". המספרים מתעדכנים לבד, וסיכום שבועי וחודשי נשלח בהתראות.</p></div>`;
+}
 
 /* ================= boot ================= */
 let renderTimer;

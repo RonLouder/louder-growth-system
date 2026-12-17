@@ -172,3 +172,44 @@ ACTIONS.editMission = () => {
 ACTIONS.scrollTo = d => { const el = document.getElementById(d.to); if (el) el.scrollIntoView({ behavior: Fun.calm() ? 'auto' : 'smooth', block: 'start' }); };
 ACTIONS.toggleSound = () => { Fun.setSound(!Fun.soundOn()); toast(Fun.soundOn() ? 'צלילי חגיגה פועלים' : 'צלילי חגיגה כבויים'); render(); };
 ACTIONS.testCelebrate = () => { Fun.unlock(); Fun.celebrate('win', 'ככה זה נראה כשנציג סוגר עסקה'); };
+
+/* ---------- conversion: call updates logged vs deals closed ---------- */
+// "a call" = every "עדכון שיחה" a rep saves; "a close" = a lead the rep moved to a won stage. Nothing to type twice.
+function periodRange(p) {
+  const now = new Date(); const t = dayStart(now);
+  if (p === 'day') return [t, addDays(t, 1)];
+  if (p === 'week') return [addDays(t, -t.getDay()), addDays(t, 1)];
+  return [new Date(now.getFullYear(), now.getMonth(), 1), addDays(t, 1)];
+}
+function convStats(bizId, pid, from, to) {
+  let calls = 0, closes = 0;
+  for (const l of Store.all('leads')) {
+    if (l.bizId !== bizId) continue;
+    for (const h of l.history || []) if (h.type === 'call' && h.t && (!pid || h.by === pid)) { const d = new Date(h.t); if (d >= from && d < to) calls++; }
+    if (isWon(l) && l.closedAt && (!pid || l.closedBy === pid)) { const d = new Date(l.closedAt); if (d >= from && d < to) closes++; }
+  }
+  return { calls, closes, pct: calls ? Math.round(closes / calls * 100) : null };
+}
+const PERIODS = [['day', 'היום'], ['week', 'השבוע'], ['month', 'החודש']];
+const segHTML = (key, def) => { const cur = S.filters[key] || def; return `<div class="seg" role="group" aria-label="תקופה">${PERIODS.map(([k, l]) => `<button type="button" class="${cur === k ? 'on' : ''}" data-act="setPeriod" data-key="${key}" data-p="${k}" aria-pressed="${cur === k}">${l}</button>`).join('')}</div>`; };
+ACTIONS.setPeriod = d => { S.filters[d.key] = d.p; render(); };
+const pctTxt = v => v == null ? '—' : v + '%';
+function myConvHTML(c) {
+  const p = S.filters.convRep || 'day'; const [f, t] = periodRange(p); const s = convStats(c.bizId, c.personId, f, t);
+  return `<div class="card conv"><div class="spread"><h2>הביצועים שלי</h2>${segHTML('convRep', 'day')}</div>
+    <div class="conv-nums"><div><b class="num">${s.calls}</b><span>שיחות</span></div><div><b class="num">${s.closes}</b><span>סגירות</span></div><div class="conv-pct"><b class="num">${pctTxt(s.pct)}</b><span>אחוז המרה</span></div></div>
+    <p class="small muted" style="margin:0">${s.calls ? `מתוך ${s.calls} שיחות נסגרו ${s.closes}.` : 'כל עדכון שיחה שאתם שומרים נספר כאן אוטומטית.'}</p></div>`;
+}
+function teamConvHTML(b) {
+  const p = S.filters.convTeam || 'week'; const [f, t] = periodRange(p);
+  const rows = bizPeople(b.id).map(pp => ({ p: pp, ...convStats(b.id, pp.id, f, t) })).filter(r => r.p.role === 'rep' || r.calls || r.closes)
+    .sort((a, x) => ((x.pct ?? -1) - (a.pct ?? -1)) || (x.calls - a.calls));
+  if (!rows.length) return '';
+  const tot = convStats(b.id, null, f, t);
+  const bar = v => `<span class="cbar"><i style="width:${v == null ? 0 : Math.min(100, v)}%"></i></span>`;
+  return `<div class="card stack conv-team"><div class="spread"><h2>שיחות, סגירות ואחוז המרה</h2>${segHTML('convTeam', 'week')}</div>
+    <div class="tablewrap flat"><table><thead><tr><th>נציג</th><th>שיחות</th><th>סגירות</th><th>המרה</th></tr></thead><tbody>
+      ${rows.map(r => `<tr><td><b>${esc(r.p.name)}</b></td><td class="num">${r.calls}</td><td class="num">${r.closes}</td><td><span class="cpct num">${pctTxt(r.pct)}</span>${bar(r.pct)}</td></tr>`).join('')}
+    </tbody><tfoot><tr><td>כל הצוות</td><td class="num">${tot.calls}</td><td class="num">${tot.closes}</td><td><span class="cpct num">${pctTxt(tot.pct)}</span></td></tr></tfoot></table></div>
+    <p class="small muted" style="margin:0">שיחה = כל עדכון שיחה שנציג שמר. סגירה = פנייה שעברה לשלב "נסגר". המספרים מתעדכנים לבד, וסיכום שבועי וחודשי נשלח בהתראות.</p></div>`;
+}

@@ -149,6 +149,30 @@ let pass = 0, fail = 0, r2; const ok = (n, c, d = '') => { c ? pass++ : fail++; 
   r = await as('dana', `update biz set data = data || '{"dailyCalls":12,"name":"שם אחר"}' where id='A' returning data`); ok('manager sets the daily call mission; business name stays admin-only', !r.error && r.rows[0].data.dailyCalls === 12 && r.rows[0].data.name === 'קליניקה', r.error || JSON.stringify(r.rows[0] && r.rows[0].data));
   r = await as('dana', `update biz set data = data || '{"dailyCalls":5000}' where id='A' returning data`); ok('nonsense mission values are ignored', r.rows[0].data.dailyCalls === 12);
   r = await as('yossi', `update biz set data = data || '{"dailyCalls":1}' where id='A' returning data`); ok('a rep cannot change the mission', r.rows.length === 0);
+  // conversion: calls logged vs deals closed, and the daily / weekly / monthly summaries
+  await c.query(`insert into leads(id,data) values ('LCONV',$1)`, [J({ bizId: 'A', ownerId: 'yossi', name: 'המרה', stage: 'won', closedBy: 'yossi', closedAt: '2026-12-03T11:00:00Z', dealAmount: 1000,
+    history: [['2026-12-01T10:00:00Z'], ['2026-12-02T10:00:00Z'], ['2026-12-03T10:00:00Z'], ['2026-12-03T11:00:00Z']].map(([t]) => ({ type: 'call', by: 'yossi', t, toL: 'x' })) })]);
+  r = await c.query(`select * from conv_stats('A','yossi','2026-11-29','2026-12-06',(select data->'stages' from biz where id='A'))`);
+  ok('conversion counts calls and closes in a period (4 calls, 1 close)', r.rows[0].calls === 4 && r.rows[0].closes === 1, JSON.stringify(r.rows));
+  r = await c.query(`select conv_txt(4,1) t`); ok('conversion text: 25%', r.rows[0].t === '4 שיחות · 1 סגירות · 25% המרה', r.rows[0].t);
+  r = await as('yossi', `select * from conv_stats('B',null,'2000-01-01','2100-01-01','[]')`); ok('nobody can query another business\'s numbers through the helper', !!r.error);
+  {
+    const src = fs.readFileSync(S + 'schema.sql', 'utf8').match(/create or replace function public\.notif_tick\(\)[\s\S]*?\n\$\$;/)[0];
+    const at = async (ts, name) => { await c.query(src.replace('public.notif_tick()', `public.${name}()`).split('now()').join(`'${ts}'::timestamptz`)); await c.query(`select public.${name}()`); };
+    await at('2026-12-04 09:00:00+02', 'tick_fri');
+    r = await c.query(`select body from notifications where recipient='yossi' and kind='morning' and dedupe like 'morning:yossi:2026-12-04%'`);
+    ok('morning summary includes yesterday\'s calls, closes and conversion', r.rows.length === 1 && /אתמול: 2 שיחות · 1 סגירות · 50% המרה/.test(r.rows[0].body), JSON.stringify(r.rows));
+    await at('2026-12-06 09:00:00+02', 'tick_sun');
+    r = await c.query(`select title, body from notifications where recipient='yossi' and kind='repStats'`);
+    ok('Sunday: each rep gets a weekly summary with conversion', r.rows.length === 1 && r.rows[0].body === '4 שיחות · 1 סגירות · 25% המרה', JSON.stringify(r.rows));
+    r = await c.query(`select body from notifications where recipient='dana' and kind='weekly' and dedupe like 'weekly:A:2026-12-06%'`);
+    ok('Sunday: the manager\'s weekly summary includes team conversion', r.rows.length === 1 && /הצוות: \d+ שיחות · \d+ סגירות/.test(r.rows[0].body), JSON.stringify(r.rows));
+    await at('2027-01-01 09:00:00+02', 'tick_month');
+    r = await c.query(`select recipient, title, body from notifications where kind in ('repStats','monthly') and title like '%12/2026%' order by recipient`);
+    const who = r.rows.map(x => x.recipient);
+    ok('1st of the month: rep, manager and Ron get last month\'s summary with each rep\'s conversion', who.includes('yossi') && who.includes('dana') && who.includes('admin') && /יוסי.*\d+%/.test(r.rows.find(x => x.recipient === 'dana').body), JSON.stringify(r.rows));
+    await c.query(`drop function public.tick_fri(); drop function public.tick_sun(); drop function public.tick_month(); delete from leads where id='LCONV'`);
+  }
   // quiet hours
   r = await c.query(`select in_quiet('A', '2026-12-04 14:00:00+02') a, in_quiet('A', '2026-12-04 16:00:00+02') b, in_quiet('A', '2026-12-05 19:00:00+02') c, in_quiet('A', '2026-12-05 20:30:00+02') d, in_quiet('A', '2026-12-02 22:00:00+02') e, in_quiet('A', '2026-12-02 07:59:00+02') f, in_quiet('A', '2026-12-02 08:00:00+02') g`);
   const q = r.rows[0]; ok('quiet hours: night and Friday 15:00 to Saturday 20:00', !q.a && q.b && q.c && !q.d && q.e && q.f && !q.g, JSON.stringify(q));

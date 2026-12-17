@@ -27,7 +27,7 @@ const shot = async (p, n) => p.screenshot({ path: path.resolve(__dirname, n + '.
   const biz = await ev(() => Object.values(__lgs.Store.data.biz).map(b => ({ id: b.id, name: b.name })));
   const A = biz.find(b => b.name === 'קליניקת אור').id, B = biz.find(b => b.name === 'סטודיו בנייה').id;
   const copied = await ev(A => ({ f: Object.values(__lgs.Store.data.forms).filter(f => f.bizId === A).length, o: Object.values(__lgs.Store.data.objections).filter(o => o.bizId === A).length }), A);
-  log('פתיחת עסק מעתיקה תבניות כלליות', copied.f === 3 && copied.o === 3, `${copied.f} שאלונים, ${copied.o} התנגדויות`);
+  log('פתיחת עסק מעתיקה תבניות כלליות', copied.f === 3 && copied.o === 4, `${copied.f} שאלונים, ${copied.o} התנגדויות`);
 
   // ---- team
   const addPerson = async (bizId, name, role) => {
@@ -108,9 +108,9 @@ const shot = async (p, n) => p.screenshot({ path: path.resolve(__dirname, n + '.
   await mSheet().locator('[name=note]').fill('אמרה שזה יקר לה, משווה לקליניקה אחרת');
   await mSheet().locator('[data-objs]').click();
   await mSheet().locator('[data-objq]').fill('יקר'); await m.waitForTimeout(200);
-  const found = await mSheet().locator('.obj .quick').first().textContent();
+  const found = await mSheet().locator('.objx .quick').first().textContent();
   await shot(m, 'phone-objections');
-  await mSheet().locator('.obj button', { hasText: 'העתקה' }).first().click(); await m.waitForTimeout(300);
+  await mSheet().locator('.objx-first button', { hasText: 'העתקה' }).first().click(); await m.waitForTimeout(300);
   if (await m.locator('.sheet .sh h2', { hasText: 'העתקה' }).count()) await m.locator('.sheet').last().locator('[data-close]').click();
   await m.locator('.sheet').last().locator('[data-close]').click(); await m.waitForTimeout(200);
   const draft = await mSheet().locator('[name=note]').inputValue();
@@ -235,6 +235,27 @@ const shot = async (p, n) => p.screenshot({ path: path.resolve(__dirname, n + '.
     await c2.close();
   }
   log('בדיקה 7: שם ולוגו, בלי גלילה אופקית במחשב, טאבלט וטלפון', layoutOk, det.join(' · '));
+  // ========== TEST 9: objection lists + conversion
+  await p.goto(URL); await p.waitForSelector('#main');
+  await ev(id => { __lgs.S.viewAs = null; __lgs.S.bizId = __lgs.Store.data.people[id].bizId; location.hash = 'objections'; __lgs.render(); }, yossi.id); await p.waitForTimeout(200);
+  await p.click('#main >> text=תשובה חדשה');
+  await sheet().locator('[name=says]').fill('מה עם הנחה בדיקה'); await sheet().locator('[name=quick]').fill('תגיד לי רגע'); await sheet().locator('[name=common]').check();
+  await sheet().locator('[data-fu] [data-if]').first().fill('סתם מנסה'); await sheet().locator('[data-fu] [data-say]').first().fill('ברור, מתקדמים?');
+  await sheet().locator('[name=tip]').fill('לא נותנים הנחה למי שרק ניסה'); await save('שמירה ופרסום'); await p.waitForTimeout(200);
+  const firstCommon = await p.locator('#main details.objx').first().evaluate(d => d.classList.contains('common'));
+  const mine = p.locator('#main details.objx', { hasText: 'מה עם הנחה בדיקה' });
+  const objClosed = !(await mine.getAttribute('open'));
+  await mine.locator(':scope > summary').click(); await mine.locator('details.objx-fu > summary').first().click(); await p.waitForTimeout(150);
+  const fuTxt = await mine.locator('details.objx-fu[open] .objx-say').first().innerText();
+  await ev(() => __lgs.render()); await p.waitForTimeout(150);
+  const fuOpen = await p.locator('#main details.objx', { hasText: 'מה עם הנחה בדיקה' }).locator('details.objx-fu[open]').count();
+  const tip = await p.locator('#main details.objx', { hasText: 'מה עם הנחה בדיקה' }).locator('.objx-tip').innerText();
+  log('בדיקה 9א: התנגדויות נפוצות ראשונות; כל התנגדות נפתחת ונסגרת, וכל תגובת לקוח נפתחת בנפרד ונשארת פתוחה', firstCommon && objClosed && /מתקדמים/.test(fuTxt) && fuOpen === 1 && tip.includes('רק ניסה'), `נפוצה ראשונה:${firstCommon} סגורה:${objClosed} נשארה פתוחה:${fuOpen}`);
+  await ev(id => { __lgs.S.viewAs = id; location.hash = 'today'; __lgs.render(); }, yossi.id); await p.waitForTimeout(200);
+  const conv = await ev(() => { const s = document.querySelector('.conv'); return s ? s.innerText : ''; });
+  await ev(() => { __lgs.S.viewAs = null; location.hash = 'dash'; __lgs.render(); }); await p.waitForTimeout(200);
+  const team = await p.locator('#main .conv-team').count();
+  log('בדיקה 9ב: לנציג יש כרטיס שיחות/סגירות/אחוז המרה, ולמנהל טבלה לפי נציג', /שיחות/.test(conv) && /אחוז המרה/.test(conv) && team === 1);
   // ========== TEST 8: motivation
   await p.goto(URL); await p.waitForSelector('#main');
   await ev(id => { __lgs.S.viewAs = id; location.hash = 'goals'; __lgs.render(); }, dana.id); await p.waitForTimeout(200);

@@ -113,6 +113,8 @@ const RULES = [
   ['feedback', 'משוב חדש על המערכת', 'אתה'],
   ['teamWin', 'חגיגה לצוות כשמישהו סוגר עסקה (בלי שם הלקוח וסכום)', 'כל הצוות'],
   ['leadDeleted', 'נציג מחק פנייה', 'בעל העסק + אתה'],
+  ['repStats', 'סיכום שבועי וחודשי לנציג: שיחות, סגירות ואחוז המרה', 'נציג'],
+  ['monthly', 'סיכום חודשי של הצוות עם אחוז המרה לכל נציג', 'בעל העסק + אתה'],
   ['quiet', 'שעות שקטות (לילה ושבת)', 'כולם']];
 const RULE_DEFAULTS = { due: { minutes: 15 }, morning: { time: '08:30' }, noResp: { minutes: 60 }, overdueDay: { hours: 24 }, noClose: { calls: 10 }, bizOverdue: { count: 5 } };
 ACTIONS.notifRules = d => {
